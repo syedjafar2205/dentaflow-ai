@@ -803,3 +803,65 @@ describe("9. AI Receptionist & Auth Security", () => {
     expect(verifyPassword("WrongPassword", hash)).toBe(false);
   });
 });
+
+// ============================================================================
+// 10. 2-Question Express WhatsApp Booking Flow
+// ============================================================================
+describe("10. 2-Question Express WhatsApp Booking", () => {
+  it("books a confirmed pay-at-clinic appointment with pain triage in 2 replies", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z")); // Tue 8:30 AM IST
+    try {
+      // Step 1: Patient taps Book Appointment -> receives Question 1 of 2
+      const q1 = await handleInboundWhatsAppMessage({
+        clinicId: mockClinic.id,
+        waPhone: "919876543210",
+        contactName: "Aarav Mehta",
+        waMessageId: "wamid.exp.1",
+        text: "Book Appointment",
+        interactiveId: "btn_book",
+      });
+      expect(q1.nextState).toBe("SELECT_SERVICE");
+      expect(q1.outbound[0].text?.body).toContain("Question 1 of 2");
+
+      // Step 2: Patient replies with service + pain in one line -> receives Question 2 live slot list
+      const q2 = await handleInboundWhatsAppMessage({
+        clinicId: mockClinic.id,
+        waPhone: "919876543210",
+        contactName: "Aarav Mehta",
+        waMessageId: "wamid.exp.2",
+        text: "1, severe throbbing pain in lower left tooth",
+      });
+      expect(q2.nextState).toBe("SELECT_SLOT");
+      const listAction = q2.outbound[0].interactive?.action as {
+        sections: Array<{ rows: Array<{ id: string; title: string; description?: string }> }>;
+      };
+      expect(listAction.sections[0].rows.length).toBeGreaterThan(0);
+      expect(q2.outbound[0].interactive?.body.text).toContain("Question 2 of 2");
+      expect(q2.outbound[0].interactive?.body.text).toContain("SEVERE pain");
+
+      const firstSlotId = listAction.sections[0].rows[0].id;
+      expect(firstSlotId.startsWith("qslot_")).toBe(true);
+
+      // Step 3: Patient taps 1 slot -> instantly booked & CONFIRMED with PAY_AT_CLINIC
+      const booked = await handleInboundWhatsAppMessage({
+        clinicId: mockClinic.id,
+        waPhone: "919876543210",
+        contactName: "Aarav Mehta",
+        waMessageId: "wamid.exp.3",
+        text: listAction.sections[0].rows[0].title,
+        interactiveId: firstSlotId,
+      });
+      expect(booked.nextState).toBe("CONFIRMED");
+      expect(booked.outbound[0].text?.body).toContain("You're booked!");
+      expect(booked.outbound[0].text?.body).toContain("Pay at clinic");
+      expect(booked.outbound[0].text?.body).toContain("SEVERE");
+      expect(state.appointments).toHaveLength(1);
+      expect(state.appointments[0].status).toBe("CONFIRMED");
+      expect(state.appointments[0].paymentMethod).toBe("PAY_AT_CLINIC");
+      expect(state.appointments[0].triageSeverity).toBe("SEVERE");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -23,6 +23,7 @@ export const HANDOFF_KEYWORDS =
   /\b(human|staff|reception|receptionist|call me|real person|agent|front desk|talk to someone)\b/i;
 
 export interface ConversationContext {
+  expressMode?: boolean;
   selectedServiceId?: string;
   selectedDoctorId?: string;
   selectedDateIst?: string;
@@ -36,6 +37,45 @@ export interface ConversationContext {
     summary: string;
     rawNote: string;
   };
+}
+
+export function matchServiceFromFreeText<
+  T extends { id: string; name: string; priceInr: number; durationMins: number }
+>(text: string, services: T[]): T | null {
+  if (services.length === 0) return null;
+  const trimmed = text.trim();
+  const numMatch = trimmed.match(/^(\d+)\b/);
+  if (numMatch) {
+    const idx = Number.parseInt(numMatch[1], 10) - 1;
+    if (idx >= 0 && idx < services.length) return services[idx];
+  }
+
+  const lower = trimmed.toLowerCase();
+  const rules: Array<{ pattern: RegExp; serviceName: RegExp }> = [
+    { pattern: /\b(whiten|bleach|yellow)\b/, serviceName: /whiten/i },
+    { pattern: /\b(fill|cavity|decay)\b/, serviceName: /fill/i },
+    { pattern: /\b(brace|align|ortho|clip)\b/, serviceName: /brace/i },
+    { pattern: /\b(implant|missing|crown|cap)\b/, serviceName: /implant/i },
+    { pattern: /\b(clean|checkup|scaling|polish|consult)\b/, serviceName: /checkup|clean/i },
+    { pattern: /\b(root|canal|rct|swelling|severe|toothache|throbbing|pain)\b/, serviceName: /root canal/i },
+  ];
+
+  for (const rule of rules) {
+    if (rule.pattern.test(lower)) {
+      const matched = services.find((s) => rule.serviceName.test(s.name));
+      if (matched) return matched;
+    }
+  }
+
+  for (const s of services) {
+    const words = s.name
+      .toLowerCase()
+      .split(/\W+/)
+      .filter((w) => w.length >= 4);
+    if (words.some((w) => lower.includes(w))) return s;
+  }
+
+  return services[0];
 }
 
 export interface HandleMessageInput {
@@ -237,26 +277,18 @@ export async function handleInboundWhatsAppMessage(
     const services = await prisma.service.findMany({
       where: { clinicId: clinic.id, isActive: true },
       orderBy: { sortOrder: "asc" },
-      take: 10,
+      take: 8,
     });
+    const serviceLines = services
+      .map((s, i) => `${i + 1}. *${s.name}* — ₹${s.priceInr}`)
+      .join("\n");
     outbound.push(
-      buildListPayload(
+      buildTextPayload(
         input.waPhone,
-        `Choose a treatment at *${clinic.name}*:`,
-        "View Services",
-        [
-          {
-            title: "Dental Services",
-            rows: services.map((s) => ({
-              id: `svc_${s.id}`,
-              title: s.name.slice(0, 24),
-              description: `${s.durationMins} min · From ₹${s.priceInr}`,
-            })),
-          },
-        ],
-        "Book an Appointment"
+        `*Question 1 of 2 — Treatment & Pain*\n\nReply in one short line with what you need and if you have any pain or swelling:\n\n${serviceLines}\n\nExample: _4, severe pain in lower tooth_ or _1, no pain_`
       )
     );
+    nextCtx.expressMode = true;
     nextState = "SELECT_SERVICE";
   } else if (cmd === "btn_prices" || lower.includes("price") || lower.includes("timing")) {
     const services = await prisma.service.findMany({
@@ -274,6 +306,207 @@ export async function handleInboundWhatsAppMessage(
       )
     );
     nextState = "PRICES_TIMINGS";
+  } else if (cmd.startsWith("qslot_")) {
+    const rawSlot = cmd.slice(6);
+    const sepIdx = rawSlot.indexOf("|");
+    const doctorId = sepIdx > 0 ? rawSlot.slice(0, sepIdx) : "";
+    const slotIso = sepIdx > 0 ? rawSlot.slice(sepIdx + 1) : "";
+    const slotStart = new Date(slotIso);
+
+    if (!nextCtx.selectedServiceId || !doctorId || Number.isNaN(slotStart.getTime())) {
+      outbound.push(buildTextPayload(input.waPhone, "Your booking session expired. Reply *Hi* to start again."));
+      nextState = "WELCOME";
+      return persistAndReturn();
+    }
+
+    nextCtx.selectedDoctorId = doctorId;
+    nextCtx.selectedSlotStartIso = slotStart.toISOString();
+
+    try {
+      const appt = await createAtomicBooking({
+        clinicId: clinic.id,
+        patientId: patient.id,
+        doctorId,
+        serviceId: nextCtx.selectedServiceId,
+        slotStart,
+        paymentMethod: "PAY_AT_CLINIC",
+        source: "WHATSAPP",
+        triage: nextCtx.triage
+          ? {
+              hasPain: nextCtx.triage.has_pain,
+              severity: mapSeverityToEnum(nextCtx.triage.severity),
+              location: nextCtx.triage.location,
+              summary: nextCtx.triage.summary,
+              rawNote: nextCtx.triage.rawNote,
+            }
+          : undefined,
+        correlationId: input.correlationId,
+      });
+
+      nextCtx.pendingAppointmentId = appt.id;
+      const when = formatInTimeZone(appt.slotStart, tz, "EEE, d MMM 'at' h:mm a");
+
+      await schedule24hReminderJob({
+        clinicId: clinic.id,
+        appointmentId: appt.id,
+        slotStart: appt.slotStart,
+        correlationId: input.correlationId,
+      }).catch(() => undefined);
+
+      const painLine = nextCtx.triage?.has_pain
+        ? `\n• *Pain note:* ${nextCtx.triage.severity.toUpperCase()}${nextCtx.triage.location ? ` (${nextCtx.triage.location})` : ""} — flagged for your dentist`
+        : "";
+
+      outbound.push(
+        buildTextPayload(
+          input.waPhone,
+          `You're booked!\n\n• *Booking ID:* #${appt.bookingCode}\n• *Hospital:* ${clinic.name}\n• *Service:* ${appt.service.name}\n• *Doctor:* ${appt.doctor.name}\n• *When:* ${when} (IST)${painLine}\n• *Payment:* Pay at clinic (₹${appt.priceInr} — Cash or UPI at desk)\n• *Address:* ${clinic.address}, ${clinic.city}\n${clinic.googleMapsUrl ?? ""}`.trim()
+        )
+      );
+      nextState = "CONFIRMED";
+      delete nextCtx.expressMode;
+    } catch (err) {
+      if (err instanceof SlotConflictError) {
+        const altRows = err.alternativeSlots.map((s) => ({
+          id: `qslot_${s.doctorId}|${s.slotStart.toISOString()}`,
+          title: `${formatInTimeZone(s.slotStart, tz, "EEE d MMM, h:mm a")}`.slice(0, 24),
+          description: s.doctorName.slice(0, 72),
+        }));
+        if (altRows.length > 0) {
+          outbound.push(
+            buildListPayload(input.waPhone, err.message, "Pick New Time", [
+              { title: "Alternative Slots", rows: altRows },
+            ])
+          );
+          nextState = "SELECT_SLOT";
+        } else {
+          outbound.push(buildTextPayload(input.waPhone, err.message));
+        }
+      } else {
+        throw err;
+      }
+    }
+  } else if (
+    conversation.state === "SELECT_SERVICE" &&
+    !cmd.startsWith("svc_") &&
+    !cmd.startsWith("doc_") &&
+    !cmd.startsWith("date_") &&
+    !cmd.startsWith("slot_") &&
+    !cmd.startsWith("rdate_") &&
+    !cmd.startsWith("rslot_") &&
+    cmd !== "pay_clinic" &&
+    cmd !== "pay_upi"
+  ) {
+    const services = await prisma.service.findMany({
+      where: { clinicId: clinic.id, isActive: true },
+      orderBy: { sortOrder: "asc" },
+      take: 10,
+    });
+    const service = matchServiceFromFreeText(input.text, services);
+    if (!service) {
+      outbound.push(
+        buildTextPayload(
+          input.waPhone,
+          "No services are currently configured. Please reply *Reception* to speak with our desk."
+        )
+      );
+      return persistAndReturn();
+    }
+
+    const triage = await extractPainTriage(input.text, { correlationId: input.correlationId });
+    nextCtx.selectedServiceId = service.id;
+    nextCtx.triage = { ...triage, rawNote: input.text };
+
+    let doctors = await prisma.doctor.findMany({
+      where: {
+        clinicId: clinic.id,
+        isActive: true,
+        OR: [{ serviceIds: { has: service.id } }, { serviceIds: { isEmpty: true } }],
+      },
+      orderBy: { name: "asc" },
+    });
+    if (doctors.length === 0) {
+      doctors = await prisma.doctor.findMany({
+        where: { clinicId: clinic.id, isActive: true },
+        orderBy: { name: "asc" },
+      });
+    }
+
+    const seenKeys = new Set<string>();
+    const expressSlots: Array<{
+      doctorId: string;
+      doctorName: string;
+      slotStart: Date;
+      dayTitle: string;
+    }> = [];
+
+    for (let i = 0; i < 5 && expressSlots.length < 10; i++) {
+      const d = addDays(new Date(), i);
+      const dateIst = formatInTimeZone(d, tz, "yyyy-MM-dd");
+      const daySlots: Array<{ doctorId: string; doctorName: string; slotStart: Date; dayTitle: string }> = [];
+      for (const doc of doctors) {
+        const free = await getAvailableSlots({
+          clinicId: clinic.id,
+          doctorId: doc.id,
+          serviceId: service.id,
+          dateIst,
+        });
+        for (const s of free) {
+          const key = `${s.doctorId}|${s.slotStart.toISOString()}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          const timeStr = formatInTimeZone(s.slotStart, tz, "h:mm a");
+          const dayTitle =
+            i === 0
+              ? `Today, ${timeStr}`
+              : `${formatInTimeZone(s.slotStart, tz, "EEE d MMM, h:mm a")}`;
+          daySlots.push({
+            doctorId: s.doctorId,
+            doctorName: s.doctorName,
+            slotStart: s.slotStart,
+            dayTitle: dayTitle.slice(0, 24),
+          });
+        }
+      }
+      daySlots.sort((a, b) => a.slotStart.getTime() - b.slotStart.getTime());
+      for (const slot of daySlots) {
+        if (expressSlots.length >= 10) break;
+        expressSlots.push(slot);
+      }
+    }
+
+    if (expressSlots.length === 0) {
+      outbound.push(
+        buildTextPayload(
+          input.waPhone,
+          "No open slots are available in the next 5 days. Reply *Reception* and our team will fit you in."
+        )
+      );
+      return persistAndReturn();
+    }
+
+    const painNote = triage.has_pain
+      ? `${triage.severity.toUpperCase()} pain noted for your dentist`
+      : "no pain reported";
+
+    outbound.push(
+      buildListPayload(
+        input.waPhone,
+        `Got it — *${service.name}* (${painNote}).\n\n*Question 2 of 2:* Tap your preferred time to confirm instantly (₹${service.priceInr} payable at clinic):`,
+        "Pick Time",
+        [
+          {
+            title: "Open Slots (IST)",
+            rows: expressSlots.map((s) => ({
+              id: `qslot_${s.doctorId}|${s.slotStart.toISOString()}`,
+              title: s.dayTitle,
+              description: s.doctorName.slice(0, 72),
+            })),
+          },
+        ]
+      )
+    );
+    nextState = "SELECT_SLOT";
   } else if (cmd.startsWith("svc_")) {
     const serviceId = cmd.slice(4);
     nextCtx.selectedServiceId = serviceId;

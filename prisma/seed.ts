@@ -7,32 +7,36 @@ const prisma = new PrismaClient();
 
 async function main() {
   const waPhoneNumberId = process.env.META_PHONE_NUMBER_ID?.trim() || undefined;
+  const hospitalDetails = {
+    name: "Smile Superspeciality Dental Hospital",
+    phone: "+91 98661 32552",
+    email: "desk@smilesuperspecialitynandyal.in",
+    address: "Besides Pallas Pride Hotel, Nandyal Atmakur Road, Sanjeeva Nagar",
+    city: "Nandyal",
+    state: "Andhra Pradesh",
+    googleMapsUrl: "https://share.google/cOqij4hgemk16Z9v9",
+    googleReviewUrl: "https://share.google/cOqij4hgemk16Z9v9",
+    timezone: "Asia/Kolkata",
+    chairCount: 3,
+    workingHoursJson: {
+      mon: { open: "09:30", close: "20:30", closed: false },
+      tue: { open: "09:30", close: "20:30", closed: false },
+      wed: { open: "09:30", close: "20:30", closed: false },
+      thu: { open: "09:30", close: "20:30", closed: false },
+      fri: { open: "09:30", close: "20:30", closed: false },
+      sat: { open: "09:30", close: "20:30", closed: false },
+      sun: { open: "09:30", close: "14:00", closed: false },
+    },
+    holidaysJson: ["2027-01-26", "2027-08-15", "2027-10-02"],
+    ...(waPhoneNumberId ? { waPhoneNumberId } : {}),
+  };
+
   const clinic = await prisma.clinic.upsert({
     where: { slug: "bright-smile-dental" },
-    update: waPhoneNumberId ? { waPhoneNumberId } : {},
+    update: hospitalDetails,
     create: {
       slug: "bright-smile-dental",
-      ...(waPhoneNumberId ? { waPhoneNumberId } : {}),
-      name: "Bright Smile Dental Hospital",
-      phone: "+91 98201 12233",
-      email: "desk@brightsmiledental.in",
-      address: "12 MG Road, Indiranagar",
-      city: "Bengaluru",
-      state: "Karnataka",
-      googleMapsUrl: "https://maps.google.com/?q=Bright+Smile+Dental+Indiranagar",
-      googleReviewUrl: "https://g.page/r/bright-smile-dental/review",
-      timezone: "Asia/Kolkata",
-      chairCount: 3,
-      workingHoursJson: {
-        mon: { open: "09:30", close: "20:00", closed: false },
-        tue: { open: "09:30", close: "20:00", closed: false },
-        wed: { open: "09:30", close: "20:00", closed: false },
-        thu: { open: "09:30", close: "20:00", closed: false },
-        fri: { open: "09:30", close: "20:00", closed: false },
-        sat: { open: "10:00", close: "18:00", closed: false },
-        sun: { open: "00:00", close: "00:00", closed: true },
-      },
-      holidaysJson: ["2027-01-26", "2027-08-15", "2027-10-02"],
+      ...hospitalDetails,
     },
   });
 
@@ -130,6 +134,27 @@ async function main() {
         });
       }
     }
+
+    await prisma.doctorSchedule.upsert({
+      where: { doctorId_dayOfWeek: { doctorId: doctor.id, dayOfWeek: 0 } },
+      update: {
+        startTime: "09:30",
+        endTime: "14:00",
+        breakStart: null,
+        breakEnd: null,
+        isActive: true,
+      },
+      create: {
+        clinicId: clinic.id,
+        doctorId: doctor.id,
+        dayOfWeek: 0,
+        startTime: "09:30",
+        endTime: "14:00",
+        breakStart: null,
+        breakEnd: null,
+        isActive: true,
+      },
+    });
   }
 
   const patient = await prisma.patient.upsert({
