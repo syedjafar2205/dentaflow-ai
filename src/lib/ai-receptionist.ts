@@ -75,7 +75,7 @@ export function fallbackReceptionistReply(
     if (matched) {
       return {
         intent: "check_price",
-        reply: `${matched.name} at ${clinic.name} is ${matched.durationMins} min and starts at ₹${matched.priceInr}${matched.depositAmountInr > 0 ? ` (₹${matched.depositAmountInr} optional deposit holds your slot)` : ""}. Want to book a time?`,
+        reply: `${matched.name} at ${clinic.name} is ${matched.durationMins} min and starts at ₹${matched.priceInr}. Pay Cash or UPI directly at the clinic desk—want to book a time?`,
         suggestedAction: "BOOK",
       };
     }

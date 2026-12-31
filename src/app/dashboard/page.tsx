@@ -183,14 +183,128 @@ export default function DashboardPage() {
     "Sample booking #DN-1042 · Today 4:30 PM · Root Canal · Pay ₹500 at clinic"
   );
 
-  // Detect authenticated session and subscribe to live tenant SSE updates when connected
+  // Detect authenticated session, hydrate live DB records, and subscribe to SSE
   useEffect(() => {
     let source: EventSource | null = null;
     fetch("/api/auth/me")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { authenticated?: boolean } | null) => {
+      .then(async (data: { authenticated?: boolean } | null) => {
         if (!data?.authenticated) return;
         setLiveMode(true);
+        setToast(null);
+
+        // Hydrate real clinic appointments, conversations, and settings from PostgreSQL
+        try {
+          const [apptRes, convRes, settingsRes] = await Promise.all([
+            fetch("/api/appointments"),
+            fetch("/api/conversations"),
+            fetch("/api/clinics/settings"),
+          ]);
+
+          if (apptRes.ok) {
+            const { appointments: rows = [] } = (await apptRes.json()) as {
+              appointments?: Array<{
+                id: string;
+                bookingCode: string;
+                doctorId: string;
+                slotStart: string;
+                priceInr: number;
+                depositAmountInr: number;
+                status: AppointmentStatus;
+                source: "WHATSAPP" | "WALK_IN" | "DASHBOARD";
+                triageHasPain: boolean;
+                triageSeverity: "NONE" | "MILD" | "SEVERE";
+                triageLocation: string | null;
+                triageSummary: string | null;
+                triageRawNote: string | null;
+                patient: { name: string; phone: string };
+                service: { name: string; durationMins: number };
+              }>;
+            };
+            setAppointments(
+              rows.map((r) => ({
+                id: r.id,
+                bookingCode: r.bookingCode,
+                patientName: r.patient.name,
+                patientPhone: r.patient.phone,
+                doctorId: r.doctorId,
+                serviceName: r.service.name,
+                durationMins: r.service.durationMins,
+                slotStartIso: r.slotStart,
+                timeLabelIst: new Date(r.slotStart).toLocaleTimeString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  hour: "numeric",
+                  minute: "2-digit",
+                }),
+                priceInr: r.priceInr,
+                depositAmountInr: r.depositAmountInr,
+                status: r.status,
+                source: r.source,
+                triageHasPain: r.triageHasPain,
+                triageSeverity: r.triageSeverity,
+                triageLocation: r.triageLocation,
+                triageSummary: r.triageSummary,
+                triageRawNote: r.triageRawNote,
+              }))
+            );
+          }
+
+          if (convRes.ok) {
+            const { conversations: rows = [] } = (await convRes.json()) as {
+              conversations?: Array<{
+                id: string;
+                waPhone: string;
+                aiPaused: boolean;
+                pausedReason: string | null;
+                unreadCount: number;
+                lastMessageText: string | null;
+                lastMessageAt: string;
+                state: string;
+                patient: { name: string };
+                messages: Array<{ id: string; senderKind: "PATIENT" | "AI" | "STAFF" | "SYSTEM"; body: string; createdAt: string }>;
+              }>;
+            };
+            setConversations(
+              rows.map((c) => ({
+                id: c.id,
+                patientName: c.patient.name,
+                waPhone: c.waPhone,
+                aiPaused: c.aiPaused,
+                pausedReason: c.pausedReason,
+                unreadCount: c.unreadCount,
+                lastMessageText: c.lastMessageText ?? "",
+                lastMessageTime: new Date(c.lastMessageAt).toLocaleTimeString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  hour: "numeric",
+                  minute: "2-digit",
+                }),
+                state: c.state,
+                messages: [...c.messages].reverse().map((m) => ({
+                  id: m.id,
+                  senderKind: m.senderKind,
+                  body: m.body,
+                  timeLabel: new Date(m.createdAt).toLocaleTimeString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  }),
+                })),
+              }))
+            );
+          }
+
+          if (settingsRes.ok) {
+            const { clinic } = (await settingsRes.json()) as {
+              clinic?: { name?: string; googleReviewUrl?: string | null; waPhoneNumberId?: string | null };
+            };
+            if (clinic?.name) setClinicName(clinic.name);
+            if (clinic?.googleReviewUrl) setGoogleReviewUrl(clinic.googleReviewUrl);
+            if (clinic?.waPhoneNumberId) setWaPhoneNumberId(clinic.waPhoneNumberId);
+          }
+        } catch {
+          setErrorBanner("Connected to session, but could not load clinic records. Refresh to retry.");
+        }
+
         source = new EventSource("/api/events");
         source.addEventListener("appointment.created", (ev) => {
           try {
@@ -282,7 +396,7 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSendReply = async (conversationId: string, body: string) => {
+  const handleSendReply = async (conversationId: string, body: string): Promise<boolean> => {
     setErrorBanner(null);
     const previous = conversations;
     setConversations((prev) =>
@@ -314,13 +428,16 @@ export default function DashboardPage() {
         if (!res.ok) {
           const data = (await res.json()) as { error?: string };
           setConversations(previous);
-          setErrorBanner(data.error ?? "Could not send WhatsApp reply.");
+          setErrorBanner(data.error ?? "Could not send WhatsApp reply. Your draft is still here.");
+          return false;
         }
       } catch {
         setConversations(previous);
-        setErrorBanner("Network error while sending WhatsApp reply.");
+        setErrorBanner("Network error while sending WhatsApp reply. Your draft is still here.");
+        return false;
       }
     }
+    return true;
   };
 
   const handleSaveSettings = async () => {
@@ -360,14 +477,41 @@ export default function DashboardPage() {
     router.push("/login");
   };
 
-  const handleCreateWalkIn = (payload: {
+  const handleCreateWalkIn = async (payload: {
     patientName: string;
     patientPhone: string;
     doctorId: string;
     serviceName: string;
     timeLabelIst: string;
     painNote: string;
-  }) => {
+  }): Promise<{ ok: boolean; error?: string }> => {
+    setErrorBanner(null);
+    if (liveMode) {
+      try {
+        const res = await fetch("/api/appointments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            patientName: payload.patientName,
+            patientPhone: payload.patientPhone.replace(/\s+/g, ""),
+            doctorId: payload.doctorId,
+            serviceId: payload.serviceName,
+            slotStartIso: new Date().toISOString(),
+            paymentMethod: "PAY_AT_CLINIC",
+            painNote: payload.painNote || undefined,
+          }),
+        });
+        const data = (await res.json()) as { error?: string; appointment?: { id: string; bookingCode: string; priceInr: number } };
+        if (!res.ok || !data.appointment) {
+          return { ok: false, error: data.error ?? "Could not save walk-in booking." };
+        }
+        setToast(`Walk-in booked #${data.appointment.bookingCode} · ${payload.patientName}`);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Network error while saving walk-in booking." };
+      }
+    }
+
     const code = `DN-${1044 + appointments.length}`;
     const hasPain = payload.painNote.length > 0;
     const isSevere = /severe|swelling|bleeding|throbbing/i.test(payload.painNote);
@@ -392,7 +536,8 @@ export default function DashboardPage() {
       triageRawNote: hasPain ? payload.painNote : null,
     };
     setAppointments((prev) => [...prev, newAppt]);
-    setToast(`Walk-in booked #${code} · ${payload.patientName} at ${payload.timeLabelIst}`);
+    setToast(`Walk-in booked #${code} · ${payload.patientName} at ${payload.timeLabelIst} (preview)`);
+    return { ok: true };
   };
 
   const totalDeposits = appointments
@@ -526,10 +671,10 @@ export default function DashboardPage() {
         {tab === "settings" && (
           <section className="rounded-2xl border border-[#d7ddd7] bg-white p-6 space-y-5">
             <div>
-              <h2 className="text-base font-semibold text-[#111816]">Clinic settings & encrypted keys</h2>
+              <h2 className="text-base font-semibold text-[#111816]">Clinic settings &amp; encrypted keys</h2>
               <p className="text-xs text-[#54635c]">
                 Secrets are encrypted at rest with AES-256-GCM before saving to PostgreSQL.
-                (Preview form — connect PostgreSQL to persist.)
+                {!liveMode && " (Preview mode — sign in to persist changes.)"}
               </p>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-sm">

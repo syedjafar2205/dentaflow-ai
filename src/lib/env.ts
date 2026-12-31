@@ -12,7 +12,7 @@ const envSchema = z.object({
     .regex(/^[0-9a-fA-F]{64}$/, "ENCRYPTION_KEY must be a 64-character hex string (32 bytes for AES-256-GCM)"),
   OPENAI_API_KEY: z.string().min(10, "OPENAI_API_KEY is required"),
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
-  SESSION_SECRET: z.string().min(16).default("dev-only-session-secret-change-me"),
+  SESSION_SECRET: z.string().min(16, "SESSION_SECRET must be at least 16 characters"),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

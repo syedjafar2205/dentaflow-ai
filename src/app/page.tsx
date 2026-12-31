@@ -94,7 +94,7 @@ const FAQS = [
   },
   {
     q: "Is the AI allowed to invent prices or book slots on its own?",
-    a: "No. The language model only parses patient pain notes into validated JSON and handles FAQ phrasing. Prices, deposits, slot availability, locks, and reschedules are 100% deterministic code.",
+    a: "No. The language model only parses patient pain notes into validated JSON and handles FAQ phrasing. Fees, slot availability, locks, and reschedules are 100% deterministic code.",
   },
 ];
 

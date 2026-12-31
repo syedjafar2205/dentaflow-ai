@@ -15,7 +15,7 @@ interface WalkInBookingModalProps {
     serviceName: string;
     timeLabelIst: string;
     painNote: string;
-  }) => void;
+  }) => void | Promise<{ ok: boolean; error?: string }>;
 }
 
 const SERVICES = [
@@ -39,23 +39,35 @@ export function WalkInBookingModal({
   const [serviceName, setServiceName] = useState(SERVICES[0]);
   const [timeLabelIst, setTimeLabelIst] = useState("5:00 PM");
   const [painNote, setPainNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (!open) return null;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patientName.trim()) return;
-    onCreate({
-      patientName: patientName.trim(),
-      patientPhone: patientPhone.trim(),
-      doctorId: doctorId || doctors[0]?.id || "",
-      serviceName,
-      timeLabelIst,
-      painNote: painNote.trim(),
-    });
-    setPatientName("");
-    setPainNote("");
-    onClose();
+    if (!patientName.trim() || saving) return;
+    setError(null);
+    setSaving(true);
+    try {
+      const result = await onCreate({
+        patientName: patientName.trim(),
+        patientPhone: patientPhone.trim(),
+        doctorId: doctorId || doctors[0]?.id || "",
+        serviceName,
+        timeLabelIst,
+        painNote: painNote.trim(),
+      });
+      if (result && !result.ok) {
+        setError(result.error ?? "Could not book walk-in slot. Check details and try again.");
+        return;
+      }
+      setPatientName("");
+      setPainNote("");
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -152,6 +164,12 @@ export function WalkInBookingModal({
             />
           </div>
 
+          {error && (
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {error}
+            </p>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -162,9 +180,10 @@ export function WalkInBookingModal({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"
+              disabled={saving}
+              className="rounded-xl bg-[#146c43] px-4 py-2 font-semibold text-white hover:bg-[#0f5635]"
             >
-              Book Slot
+              {saving ? "Booking..." : "Book Slot"}
             </button>
           </div>
         </form>

@@ -21,7 +21,12 @@ export class AuthError extends Error {
 }
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SECRET ?? "dev-only-session-secret-change-me";
+  const secret = process.env.SESSION_SECRET;
+  if (secret && secret.length >= 16) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new AuthError("Server misconfiguration: SESSION_SECRET is not configured", 500);
+  }
+  return "dev-only-local-ephemeral-secret-not-for-prod";
 }
 
 function sign(data: string): string {

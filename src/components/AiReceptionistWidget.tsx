@@ -39,7 +39,6 @@ export function AiReceptionistWidget() {
 
     const userMsg: ChatMsg = { id: `u_${Date.now()}`, sender: "user", text: trimmed };
     setMessages((prev) => [...prev, userMsg]);
-    setInput("");
     setLoading(true);
 
     try {
@@ -49,12 +48,25 @@ export function AiReceptionistWidget() {
         body: JSON.stringify({ message: trimmed }),
       });
       const data = (await res.json()) as { reply?: string; intent?: string; error?: string };
+      if (!res.ok) {
+        // Keep typed input so user can retry immediately
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e_${Date.now()}`,
+            sender: "ai",
+            text: data.error ?? "Sorry, I could not answer that right now. Try again.",
+          },
+        ]);
+        return;
+      }
+      setInput("");
       setMessages((prev) => [
         ...prev,
         {
           id: `a_${Date.now()}`,
           sender: "ai",
-          text: data.reply ?? data.error ?? "Sorry, I could not answer that right now.",
+          text: data.reply ?? "Sorry, I could not answer that right now.",
           intent: data.intent,
         },
       ]);
@@ -64,7 +76,7 @@ export function AiReceptionistWidget() {
         {
           id: `e_${Date.now()}`,
           sender: "ai",
-          text: "Could not reach the receptionist service. Try again.",
+          text: "Could not reach the receptionist service. Your message is still in the box—try again.",
         },
       ]);
     } finally {

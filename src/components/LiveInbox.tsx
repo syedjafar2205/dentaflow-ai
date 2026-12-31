@@ -6,8 +6,8 @@ import type { DashboardConversation } from "@/types/dashboard";
 
 interface LiveInboxProps {
   conversations: DashboardConversation[];
-  onToggleAi: (conversationId: string, nextAiPaused: boolean) => void;
-  onSendReply: (conversationId: string, body: string) => void;
+  onToggleAi: (conversationId: string, nextAiPaused: boolean) => void | Promise<void>;
+  onSendReply: (conversationId: string, body: string) => void | Promise<boolean>;
 }
 
 /**
@@ -21,16 +21,24 @@ export function LiveInbox({
 }: LiveInboxProps) {
   const [selectedId, setSelectedId] = useState<string>(conversations[0]?.id ?? "");
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
 
   const active =
     conversations.find((c) => c.id === selectedId) ?? conversations[0] ?? null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed || !active) return;
-    onSendReply(active.id, trimmed);
-    setDraft("");
+    if (!trimmed || !active || sending) return;
+    setSending(true);
+    try {
+      const ok = await onSendReply(active.id, trimmed);
+      if (ok !== false) {
+        setDraft("");
+      }
+    } finally {
+      setSending(false);
+    }
   };
 
   return (

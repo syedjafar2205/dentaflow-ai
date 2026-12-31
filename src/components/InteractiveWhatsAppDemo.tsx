@@ -371,7 +371,7 @@ export function InteractiveWhatsAppDemo() {
             </p>
           </div>
           <span className="text-xs text-white/70">
-            {isBooked ? "Slot locked" : isHold ? "Held 10 min" : isHandoff ? "AI paused" : "Waiting"}
+            {isBooked ? "Slot locked" : isHold ? "Ready to confirm" : isHandoff ? "AI paused" : "Waiting"}
           </span>
         </div>
 
