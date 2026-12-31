@@ -89,8 +89,8 @@ const FAQS = [
     a: "Yes. Both 24-hour reminders and 6-month dental recalls strictly send pre-approved Meta WhatsApp template messages, never free-form text.",
   },
   {
-    q: "Are clinic WhatsApp tokens and Razorpay secrets stored safely?",
-    a: "Yes. Third-party credentials are encrypted at rest with AES-256-GCM before saving to PostgreSQL and are never sent back in API responses.",
+    q: "Are clinic WhatsApp tokens stored safely?",
+    a: "Yes. Third-party WhatsApp credentials are encrypted at rest with AES-256-GCM before saving to PostgreSQL and are never sent back in API responses.",
   },
   {
     q: "Is the AI allowed to invent prices or book slots on its own?",
@@ -490,6 +490,7 @@ export default function HomePage() {
           <div className="flex items-center gap-5">
             <a href="#demo" className="hover:text-[#111816]">Demo</a>
             <Link href="/dashboard" className="hover:text-[#111816]">Clinic board</Link>
+            <Link href="/privacy" className="hover:text-[#111816]">Privacy</Link>
             <a href="/api/health" className="hover:text-[#111816]">System status</a>
           </div>
         </div>

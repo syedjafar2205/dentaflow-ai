@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bell, Calendar, MessageSquare, Settings, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Bell, Calendar, LogOut, MessageSquare, Settings, ShieldCheck } from "lucide-react";
 import { AnalyticsStrip } from "@/components/AnalyticsStrip";
 import { DoctorQueueBoard } from "@/components/DoctorQueueBoard";
 import { LiveInbox } from "@/components/LiveInbox";
@@ -72,8 +73,8 @@ const INITIAL_APPTS: DashboardAppointment[] = [
     slotStartIso: "2026-12-31T16:30:00+05:30",
     timeLabelIst: "4:30 PM",
     priceInr: 500,
-    depositAmountInr: 500,
-    status: "DEPOSIT_PAID",
+    depositAmountInr: 0,
+    status: "CONFIRMED",
     source: "WHATSAPP",
     triageHasPain: true,
     triageSeverity: "SEVERE",
@@ -132,7 +133,7 @@ const INITIAL_CONVERSATIONS: DashboardConversation[] = [
       {
         id: "m4",
         senderKind: "AI",
-        body: "Noted for Dr. Sara Malik: severe pain (lower left). Booking #DN-1042 confirmed — ₹500 UPI deposit received.",
+        body: "Noted for Dr. Sara Malik: severe pain (lower left). Booking #DN-1042 confirmed — pay ₹500 at clinic desk.",
         timeLabel: "4:12 PM",
       },
     ],
@@ -166,12 +167,18 @@ const INITIAL_CONVERSATIONS: DashboardConversation[] = [
 ];
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<"board" | "inbox" | "settings">("board");
   const [appointments, setAppointments] = useState<DashboardAppointment[]>(INITIAL_APPTS);
   const [conversations, setConversations] = useState<DashboardConversation[]>(INITIAL_CONVERSATIONS);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [liveMode, setLiveMode] = useState(false);
+  const [clinicName, setClinicName] = useState("Bright Smile Dental Hospital");
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("https://g.page/r/bright-smile-dental/review");
+  const [waPhoneNumberId, setWaPhoneNumberId] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
   const [toast, setToast] = useState<string | null>(
     "Sample booking #DN-1042 · Today 4:30 PM · Root Canal · Pay ₹500 at clinic"
   );
@@ -207,17 +214,42 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const handleStatusChange = (appointmentId: string, nextStatus: AppointmentStatus) => {
+  const handleStatusChange = async (appointmentId: string, nextStatus: AppointmentStatus) => {
+    setErrorBanner(null);
+    const previous = appointments;
     setAppointments((prev) =>
       prev.map((a) => (a.id === appointmentId ? { ...a, status: nextStatus } : a))
     );
     const appt = appointments.find((a) => a.id === appointmentId);
+
+    if (liveMode) {
+      try {
+        const res = await fetch(`/api/appointments/${appointmentId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        if (!res.ok) {
+          const data = (await res.json()) as { error?: string };
+          setAppointments(previous);
+          setErrorBanner(data.error ?? "Could not update appointment status. Try again.");
+          return;
+        }
+      } catch {
+        setAppointments(previous);
+        setErrorBanner("Network error while updating appointment status.");
+        return;
+      }
+    }
+
     if (appt && nextStatus === "COMPLETED") {
       setToast(`Marked #${appt.bookingCode} Completed · Aftercare & review link queued`);
     }
   };
 
-  const handleToggleAi = (conversationId: string, nextAiPaused: boolean) => {
+  const handleToggleAi = async (conversationId: string, nextAiPaused: boolean) => {
+    setErrorBanner(null);
+    const previous = conversations;
     setConversations((prev) =>
       prev.map((c) =>
         c.id === conversationId
@@ -230,9 +262,29 @@ export default function DashboardPage() {
           : c
       )
     );
+
+    if (liveMode) {
+      try {
+        const res = await fetch(`/api/conversations/${conversationId}/toggle-ai`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ aiPaused: nextAiPaused }),
+        });
+        if (!res.ok) {
+          const data = (await res.json()) as { error?: string };
+          setConversations(previous);
+          setErrorBanner(data.error ?? "Could not update AI takeover state.");
+        }
+      } catch {
+        setConversations(previous);
+        setErrorBanner("Network error while updating AI takeover state.");
+      }
+    }
   };
 
-  const handleSendReply = (conversationId: string, body: string) => {
+  const handleSendReply = async (conversationId: string, body: string) => {
+    setErrorBanner(null);
+    const previous = conversations;
     setConversations((prev) =>
       prev.map((c) =>
         c.id === conversationId
@@ -251,6 +303,61 @@ export default function DashboardPage() {
           : c
       )
     );
+
+    if (liveMode) {
+      try {
+        const res = await fetch(`/api/conversations/${conversationId}/reply`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body }),
+        });
+        if (!res.ok) {
+          const data = (await res.json()) as { error?: string };
+          setConversations(previous);
+          setErrorBanner(data.error ?? "Could not send WhatsApp reply.");
+        }
+      } catch {
+        setConversations(previous);
+        setErrorBanner("Network error while sending WhatsApp reply.");
+      }
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setSavedNotice(null);
+    setErrorBanner(null);
+    if (!liveMode) {
+      setSavedNotice("Preview mode: sign in with a connected PostgreSQL database to persist settings.");
+      return;
+    }
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/clinics/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: clinicName.trim(),
+          googleReviewUrl: googleReviewUrl.trim() || null,
+          waPhoneNumberId: waPhoneNumberId.trim() || null,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErrorBanner(data.error ?? "Could not save clinic settings. Check your inputs.");
+        return;
+      }
+      setSavedNotice("Clinic settings saved securely.");
+    } catch {
+      setErrorBanner("Network error while saving settings. Your entries are still here.");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    setLiveMode(false);
+    router.push("/login");
   };
 
   const handleCreateWalkIn = (payload: {
@@ -360,8 +467,34 @@ export default function DashboardPage() {
               <Settings className="h-3.5 w-3.5" />
               Clinic settings
             </button>
+            {liveMode && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#4a5952] hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            )}
           </nav>
         </header>
+
+        {errorBanner && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
+          >
+            <span>{errorBanner}</span>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              className="font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <AnalyticsStrip
           data={{
@@ -403,20 +536,24 @@ export default function DashboardPage() {
               <label className="space-y-1">
                 <span className="text-xs font-medium text-[#37453e]">Clinic name</span>
                 <input
-                  defaultValue="Bright Smile Dental Hospital"
+                  value={clinicName}
+                  onChange={(e) => setClinicName(e.target.value)}
                   className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
                 />
               </label>
               <label className="space-y-1">
                 <span className="text-xs font-medium text-[#37453e]">Google Review link</span>
                 <input
-                  defaultValue="https://g.page/r/bright-smile-dental/review"
+                  value={googleReviewUrl}
+                  onChange={(e) => setGoogleReviewUrl(e.target.value)}
                   className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
                 />
               </label>
               <label className="space-y-1">
                 <span className="text-xs font-medium text-[#37453e]">Meta WhatsApp Phone Number ID</span>
                 <input
+                  value={waPhoneNumberId}
+                  onChange={(e) => setWaPhoneNumberId(e.target.value)}
                   placeholder="Enter Phone Number ID"
                   className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
                 />
@@ -433,10 +570,11 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setSavedNotice("Preview only: wire DATABASE_URL and ENCRYPTION_KEY to save securely.")}
+                disabled={savingSettings}
+                onClick={handleSaveSettings}
                 className="ts-button !py-2 !px-4 !text-xs"
               >
-                Save settings
+                {savingSettings ? "Saving..." : "Save settings"}
               </button>
               {savedNotice && <span className="text-xs text-[#54635c]">{savedNotice}</span>}
             </div>

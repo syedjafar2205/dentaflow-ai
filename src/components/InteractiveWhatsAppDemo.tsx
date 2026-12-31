@@ -343,10 +343,7 @@ export function InteractiveWhatsAppDemo() {
                 {service.name} with {doctor.name}
               </p>
               <p className="text-xs text-[#54635c]">
-                {day.label} at {slot} IST ·{" "}
-                {paymentChoice === "upi"
-                  ? `₹${service.deposit} UPI deposit received`
-                  : `Pay ₹${service.price} at clinic`}
+                {day.label} at {slot} IST · Pay ₹{service.price} at clinic (Cash / UPI)
               </p>
             </div>
           )}
@@ -382,7 +379,7 @@ export function InteractiveWhatsAppDemo() {
           {isBooked && (
             <div className="animate-toast-in rounded-xl border border-emerald-400/30 bg-emerald-950/60 px-4 py-3 text-xs text-emerald-100">
               New booking #DN-1042 · {day.label} {slot} · {service.name} ·{" "}
-              {paymentChoice === "upi" ? `₹${service.deposit} paid` : "Pay at clinic"}
+              Pay at clinic (₹{service.price})
             </div>
           )}
 
@@ -402,11 +399,9 @@ export function InteractiveWhatsAppDemo() {
               <span className="font-semibold">{slot}</span>
               <span>
                 {isBooked
-                  ? paymentChoice === "upi"
-                    ? "Deposit paid"
-                    : "Confirmed"
+                  ? "Confirmed"
                   : isHold
-                  ? "Pending UPI deposit"
+                  ? "Ready to confirm"
                   : isHandoff
                   ? "Needs human reply"
                   : "Open slot"}
