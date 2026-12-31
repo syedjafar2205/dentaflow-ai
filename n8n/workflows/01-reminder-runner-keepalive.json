@@ -1,0 +1,156 @@
+{
+  "id": "dentaflow01cron",
+  "name": "DentaFlow 01 — 24h Reminders, 6m Recalls & Render Keep-Alive",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Why HTTP & Setup\n**Why HTTP:** Calls DentaFlow AI's authenticated internal cron endpoint (`/api/cron/reminders`) so DentaFlow's app code sends Meta-approved 24h reminder and 6-month recall templates while keeping the Render Free web service warm.\n\n1. Create a **Header Auth** credential in n8n named **DentaFlow Cron**:\n   - Name: `Authorization`\n   - Value: `Bearer <YOUR_CRON_SECRET>`\n2. Select that credential in **Trigger DentaFlow Cron**.\n3. Error Workflow is pre-wired to **DentaFlow 00 — Error Alert Handler**.\n4. Click **Test workflow** and verify the output contains `{ \"ok\": true }` before activating.",
+        "height": 290,
+        "width": 480,
+        "color": 4
+      },
+      "id": "b2000001-2000-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 14
+            }
+          ]
+        }
+      },
+      "id": "b2000002-2000-4000-8000-000000000002",
+      "name": "Every 14 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://dentaflow-web-9p49.onrender.com/api/cron/reminders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "b2000003-2000-4000-8000-000000000003",
+      "name": "Trigger DentaFlow Cron",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Why HTTP: Calls DentaFlow AI internal /api/cron/reminders endpoint with CRON_SECRET Bearer auth",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2000004-2000-4000-8000-000000000099",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2000004-2000-4000-8000-000000000004",
+      "name": "Verify Response OK",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "DentaFlow /api/cron/reminders returned a non-ok response"
+      },
+      "id": "b2000005-2000-4000-8000-000000000005",
+      "name": "Fail Loudly on Bad Payload",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        960,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Every 14 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Trigger DentaFlow Cron",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger DentaFlow Cron": {
+      "main": [
+        [
+          {
+            "node": "Verify Response OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Response OK": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fail Loudly on Bad Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "errorWorkflow": "dentaflow00error"
+  }
+}

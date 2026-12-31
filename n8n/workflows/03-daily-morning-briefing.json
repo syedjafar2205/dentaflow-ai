@@ -1,0 +1,119 @@
+{
+  "id": "dentaflow03brief",
+  "name": "DentaFlow 03 — Daily 8 AM IST Clinic Briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Setup\nRuns daily at **08:00 AM IST** (`Asia/Kolkata`) and sends one WhatsApp summary per active clinic with today's visit count, severe pain flags, and estimated pay-at-clinic fees (INR).\n\n1. Attach your **Postgres** credential (Neon, **SSL: Require**) in **Aggregate Today IST Schedule by Clinic**.\n2. Attach your **Meta WhatsApp** (**Header Auth**) credential in **Send Morning Briefing (WhatsApp)**.\n3. Replace `REPLACE_WITH_WA_PHONE_NUMBER_ID` in the URL and `REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX` in the JSON body.\n\n**Meta 24-hour window:** Reply `hi` to your WhatsApp Business number once every 24h while testing, or swap `type: 'text'` to an approved Meta template (`type: 'template'`) for guaranteed 24/7 morning delivery.",
+        "height": 290,
+        "width": 500,
+        "color": 5
+      },
+      "id": "d4000001-4000-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "d4000002-4000-4000-8000-000000000002",
+      "name": "Daily 8:00 AM IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  c.id AS clinic_id,\n  c.name AS clinic_name,\n  TO_CHAR(NOW() AT TIME ZONE 'Asia/Kolkata', 'Dy, DD Mon YYYY') AS report_date_ist,\n  COUNT(a.id)::int AS total_visits,\n  COUNT(a.id) FILTER (WHERE a.triage_severity = 'SEVERE')::int AS severe_pain_count,\n  COUNT(a.id) FILTER (WHERE a.status = 'CONFIRMED')::int AS confirmed_count,\n  COALESCE(SUM(a.price_inr), 0)::int AS estimated_clinic_fees_inr\nFROM clinics c\nLEFT JOIN appointments a\n  ON a.clinic_id = c.id\n  AND (a.slot_start AT TIME ZONE 'Asia/Kolkata')::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date\n  AND a.status NOT IN ('CANCELLED', 'EXPIRED')\nWHERE c.is_active = true\nGROUP BY c.id, c.name\nORDER BY c.name ASC;",
+        "options": {}
+      },
+      "id": "d4000003-4000-4000-8000-000000000003",
+      "name": "Aggregate Today IST Schedule by Clinic",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        460,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WITH_WA_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX', type: 'text', text: { preview_url: false, body: 'Good morning — ' + $json.clinic_name + '\\nSchedule for ' + $json.report_date_ist + ' (IST)\\n\\nTotal scheduled visits: ' + $json.total_visits + '\\nConfirmed: ' + $json.confirmed_count + '\\nSevere pain flags: ' + $json.severe_pain_count + '\\nEstimated pay-at-clinic fees: INR ' + $json.estimated_clinic_fees_inr + '\\n\\nChair board: https://dentaflow-web-9p49.onrender.com/dashboard' } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "d4000004-4000-4000-8000-000000000004",
+      "name": "Send Morning Briefing (WhatsApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Why HTTP: Calls Meta WhatsApp Cloud API v21.0 /messages directly with Bearer auth and JSON.stringify escaping so clinic alerts reuse the exact Meta token from DentaFlow AI",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Daily 8:00 AM IST": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Today IST Schedule by Clinic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Today IST Schedule by Clinic": {
+      "main": [
+        [
+          {
+            "node": "Send Morning Briefing (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "errorWorkflow": "dentaflow00error"
+  }
+}

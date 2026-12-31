@@ -1,0 +1,147 @@
+{
+  "id": "dentaflow02pain",
+  "name": "DentaFlow 02 — Severe Pain Triage Escalation",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Setup\n1. Attach your **Postgres** credential (Neon, **SSL: Require**) in **Query Recent Severe Pain Bookings**.\n2. Attach your **Meta WhatsApp** (**Header Auth**) credential in **Send Urgent Pain Alert (WhatsApp)**.\n3. Replace `REPLACE_WITH_WA_PHONE_NUMBER_ID` in the URL and `REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX` in the JSON body.\n4. **Skip Already Alerted Bookings** remembers seen appointment IDs across runs so each severe-pain booking alerts you exactly once.\n\n**Meta 24-hour window:** Reply `hi` to your WhatsApp Business number once every 24h while testing, or swap `type: 'text'` to an approved Meta template (`type: 'template'`) for guaranteed 24/7 delivery.",
+        "height": 290,
+        "width": 500,
+        "color": 3
+      },
+      "id": "c3000001-3000-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "c3000002-3000-4000-8000-000000000002",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  a.id,\n  a.booking_code,\n  c.name AS clinic_name,\n  p.name AS patient_name,\n  p.phone AS patient_phone,\n  d.name AS doctor_name,\n  COALESCE(d.chair_label, 'Unassigned') AS chair_label,\n  s.name AS service_name,\n  TO_CHAR(a.slot_start AT TIME ZONE 'Asia/Kolkata', 'DD Mon YYYY, HH12:MI AM') AS slot_time_ist,\n  COALESCE(a.triage_location, 'Not specified') AS triage_location,\n  COALESCE(a.triage_summary, a.triage_raw_note, 'Severe pain flagged by AI triage') AS triage_summary\nFROM appointments a\nJOIN clinics c ON c.id = a.clinic_id\nJOIN patients p ON p.id = a.patient_id\nJOIN doctors d ON d.id = a.doctor_id\nJOIN services s ON s.id = a.service_id\nWHERE a.triage_severity = 'SEVERE'\n  AND a.status NOT IN ('CANCELLED', 'EXPIRED')\n  AND a.created_at >= NOW() - INTERVAL '15 minutes'\nORDER BY a.created_at DESC;",
+        "options": {}
+      },
+      "id": "c3000003-3000-4000-8000-000000000003",
+      "name": "Query Recent Severe Pain Bookings",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {
+          "scope": "node",
+          "historySize": 10000
+        }
+      },
+      "id": "c3000004-3000-4000-8000-000000000004",
+      "name": "Skip Already Alerted Bookings",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        680,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WITH_WA_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX', type: 'text', text: { preview_url: false, body: 'URGENT DENTAL PAIN ALERT\\n\\nClinic: ' + $json.clinic_name + '\\nBooking: ' + $json.booking_code + '\\nPatient: ' + $json.patient_name + ' (+' + $json.patient_phone + ')\\nDoctor: ' + $json.doctor_name + ' (' + $json.chair_label + ')\\nService: ' + $json.service_name + '\\nSlot (IST): ' + $json.slot_time_ist + '\\nLocation: ' + $json.triage_location + '\\nSummary: ' + $json.triage_summary } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "c3000005-3000-4000-8000-000000000005",
+      "name": "Send Urgent Pain Alert (WhatsApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Why HTTP: Calls Meta WhatsApp Cloud API v21.0 /messages directly with Bearer auth and JSON.stringify escaping so clinic alerts reuse the exact Meta token from DentaFlow AI",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Query Recent Severe Pain Bookings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Recent Severe Pain Bookings": {
+      "main": [
+        [
+          {
+            "node": "Skip Already Alerted Bookings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Already Alerted Bookings": {
+      "main": [
+        [
+          {
+            "node": "Send Urgent Pain Alert (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "errorWorkflow": "dentaflow00error"
+  }
+}

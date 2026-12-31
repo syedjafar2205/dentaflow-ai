@@ -1,0 +1,126 @@
+{
+  "id": "dentaflow04sheet",
+  "name": "DentaFlow 04 — Nightly Google Sheets Appointment Backup",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Setup\n1. Attach your **Postgres** credential (Neon, **SSL: Require**) in **Fetch Today IST Appointments**.\n2. Attach your **Google Sheets OAuth2** credential in **Append Rows to Google Sheets**.\n3. Replace `REPLACE_WITH_SPREADSHEET_ID` with your Google Sheet ID.\n4. Create a tab named `Appointments` with row 1 headers:\n   `date_ist, booking_code, clinic_name, doctor_name, patient_name, patient_phone, service_name, slot_time_ist, status, price_inr, payment_method, source, triage_severity`\n5. Do **not** place spreadsheet formulas in auto-appended columns.\n6. Error Workflow is pre-wired to **DentaFlow 00 — Error Alert Handler**.",
+        "height": 290,
+        "width": 520,
+        "color": 6
+      },
+      "id": "e5000001-5000-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 22,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "e5000002-5000-4000-8000-000000000002",
+      "name": "Daily 10:00 PM IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  TO_CHAR(a.slot_start AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS date_ist,\n  a.booking_code,\n  c.name AS clinic_name,\n  d.name AS doctor_name,\n  p.name AS patient_name,\n  p.phone AS patient_phone,\n  s.name AS service_name,\n  TO_CHAR(a.slot_start AT TIME ZONE 'Asia/Kolkata', 'HH12:MI AM') AS slot_time_ist,\n  a.status,\n  a.price_inr,\n  COALESCE(a.payment_method::text, 'PAY_AT_CLINIC') AS payment_method,\n  a.source,\n  a.triage_severity\nFROM appointments a\nJOIN clinics c ON c.id = a.clinic_id\nJOIN doctors d ON d.id = a.doctor_id\nJOIN patients p ON p.id = a.patient_id\nJOIN services s ON s.id = a.service_id\nWHERE (a.slot_start AT TIME ZONE 'Asia/Kolkata')::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date\nORDER BY c.name ASC, a.slot_start ASC;",
+        "options": {}
+      },
+      "id": "e5000003-5000-4000-8000-000000000003",
+      "name": "Fetch Today IST Appointments",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        460,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Appointments"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "e5000004-5000-4000-8000-000000000004",
+      "name": "Append Rows to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        740,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Daily 10:00 PM IST": {
+      "main": [
+        [
+          {
+            "node": "Fetch Today IST Appointments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Today IST Appointments": {
+      "main": [
+        [
+          {
+            "node": "Append Rows to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "errorWorkflow": "dentaflow00error"
+  }
+}

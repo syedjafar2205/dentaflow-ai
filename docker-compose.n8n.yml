@@ -1,0 +1,22 @@
+# Local n8n runner for DentaFlow AI scheduled ops, WhatsApp alerts, and backups.
+# Production VPS deployment runs at https://dentaflow-ops.duckdns.org behind Caddy HTTPS.
+# For any VPS, pin a specific n8nio/n8n version tag and remove N8N_SECURE_COOKIE=false.
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: dentaflow-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - TZ=Asia/Kolkata
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      # Local HTTP only. Remove or set to true behind HTTPS (e.g., Caddy) in production.
+      - N8N_SECURE_COOKIE=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:

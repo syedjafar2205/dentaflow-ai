@@ -1,0 +1,78 @@
+{
+  "id": "dentaflow00error",
+  "name": "DentaFlow 00 — Error Alert Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Setup (Import First)\n1. Create a **Header Auth** credential in n8n named **Meta WhatsApp**:\n   - Name: `Authorization`\n   - Value: `Bearer <YOUR_META_WA_ACCESS_TOKEN>`\n2. Select that credential in **Send Error Alert (WhatsApp)**.\n3. Replace `REPLACE_WITH_WA_PHONE_NUMBER_ID` in the URL and `REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX` in the JSON body.\n4. **Activate** this workflow — workflows **01–04** already reference it as their Error Workflow.\n\n**Meta 24-hour window:** While testing, send `hi` to your WhatsApp Business number once every 24h so free-form text alerts deliver. For 24/7 out-of-window delivery, switch `type: 'text'` to an approved Meta template (`type: 'template'`).\n\n*Tip:* If Meta Cloud API itself goes down, swap this node for **Gmail / SMTP Email** so failure alerts arrive on a separate channel.",
+        "height": 320,
+        "width": 500,
+        "color": 3
+      },
+      "id": "a1000001-1000-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000002-1000-4000-8000-000000000002",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WITH_WA_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'REPLACE_WITH_OWNER_WHATSAPP_91XXXXXXXXXX', type: 'text', text: { preview_url: false, body: 'DentaFlow n8n workflow failed\\n\\nWorkflow: ' + ($json.workflow?.name || 'Unknown') + '\\nFailed node: ' + ($json.execution?.lastNodeExecuted || 'Unknown') + '\\nError: ' + ($json.execution?.error?.message || 'No error message') + '\\nExecution: ' + ($json.execution?.url || $json.execution?.id || 'N/A') } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1000003-1000-4000-8000-000000000003",
+      "name": "Send Error Alert (WhatsApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Why HTTP: Calls Meta WhatsApp Cloud API v21.0 /messages directly with Bearer auth and JSON.stringify escaping so clinic alerts reuse the exact Meta token from DentaFlow AI",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  }
+}
