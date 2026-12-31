@@ -7,7 +7,7 @@ import { ArrowLeft, Bell, Calendar, LogOut, MessageSquare, Settings, ShieldCheck
 import { AnalyticsStrip } from "@/components/AnalyticsStrip";
 import { DoctorQueueBoard } from "@/components/DoctorQueueBoard";
 import { LiveInbox } from "@/components/LiveInbox";
-import { WalkInBookingModal } from "@/components/WalkInBookingModal";
+import { WalkInBookingModal, type WalkInServiceOption } from "@/components/WalkInBookingModal";
 import type {
   AppointmentStatus,
   DashboardAppointment,
@@ -166,9 +166,19 @@ const INITIAL_CONVERSATIONS: DashboardConversation[] = [
   },
 ];
 
+const DEMO_SERVICES: WalkInServiceOption[] = [
+  { id: "svc-checkup", name: "Checkup + Cleaning" },
+  { id: "svc-whitening", name: "Teeth Whitening" },
+  { id: "svc-filling", name: "Dental Filling" },
+  { id: "svc-rct", name: "Root Canal Consultation" },
+  { id: "svc-braces", name: "Braces Consultation" },
+];
+
 export default function DashboardPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"board" | "inbox" | "settings">("board");
+  const [doctors, setDoctors] = useState<DashboardDoctor[]>(DEMO_DOCTORS);
+  const [services, setServices] = useState<WalkInServiceOption[]>(DEMO_SERVICES);
   const [appointments, setAppointments] = useState<DashboardAppointment[]>(INITIAL_APPTS);
   const [conversations, setConversations] = useState<DashboardConversation[]>(INITIAL_CONVERSATIONS);
   const [walkInOpen, setWalkInOpen] = useState(false);
@@ -193,13 +203,30 @@ export default function DashboardPage() {
         setLiveMode(true);
         setToast(null);
 
-        // Hydrate real clinic appointments, conversations, and settings from PostgreSQL
+        // Hydrate real clinic doctors, services, appointments, conversations, and settings from PostgreSQL
         try {
-          const [apptRes, convRes, settingsRes] = await Promise.all([
+          const [catalogRes, apptRes, convRes, settingsRes] = await Promise.all([
+            fetch("/api/clinics/catalog"),
             fetch("/api/appointments"),
             fetch("/api/conversations"),
             fetch("/api/clinics/settings"),
           ]);
+
+          if (catalogRes.ok) {
+            const { doctors: docRows = [], services: svcRows = [] } = (await catalogRes.json()) as {
+              doctors?: Array<{ id: string; name: string; chairLabel: string | null; specialization: string }>;
+              services?: Array<{ id: string; name: string }>;
+            };
+            setDoctors(
+              docRows.map((d) => ({
+                id: d.id,
+                name: d.name,
+                chairLabel: d.chairLabel ?? "Chair",
+                specialization: d.specialization,
+              }))
+            );
+            setServices(svcRows.map((s) => ({ id: s.id, name: s.name })));
+          }
 
           if (apptRes.ok) {
             const { appointments: rows = [] } = (await apptRes.json()) as {
@@ -481,7 +508,9 @@ export default function DashboardPage() {
     patientName: string;
     patientPhone: string;
     doctorId: string;
+    serviceId: string;
     serviceName: string;
+    slotStartIso: string;
     timeLabelIst: string;
     painNote: string;
   }): Promise<{ ok: boolean; error?: string }> => {
@@ -495,17 +524,62 @@ export default function DashboardPage() {
             patientName: payload.patientName,
             patientPhone: payload.patientPhone.replace(/\s+/g, ""),
             doctorId: payload.doctorId,
-            serviceId: payload.serviceName,
-            slotStartIso: new Date().toISOString(),
+            serviceId: payload.serviceId,
+            slotStartIso: payload.slotStartIso,
             paymentMethod: "PAY_AT_CLINIC",
             painNote: payload.painNote || undefined,
           }),
         });
-        const data = (await res.json()) as { error?: string; appointment?: { id: string; bookingCode: string; priceInr: number } };
+        const data = (await res.json()) as {
+          error?: string;
+          appointment?: {
+            id: string;
+            bookingCode: string;
+            doctorId: string;
+            slotStart: string;
+            priceInr: number;
+            depositAmountInr: number;
+            status: AppointmentStatus;
+            triageHasPain: boolean;
+            triageSeverity: "NONE" | "MILD" | "SEVERE";
+            triageLocation: string | null;
+            triageSummary: string | null;
+            triageRawNote: string | null;
+            service?: { name: string; durationMins: number };
+          };
+        };
         if (!res.ok || !data.appointment) {
           return { ok: false, error: data.error ?? "Could not save walk-in booking." };
         }
-        setToast(`Walk-in booked #${data.appointment.bookingCode} · ${payload.patientName}`);
+        const a = data.appointment;
+        setAppointments((prev) => [
+          ...prev,
+          {
+            id: a.id,
+            bookingCode: a.bookingCode,
+            patientName: payload.patientName,
+            patientPhone: payload.patientPhone,
+            doctorId: a.doctorId,
+            serviceName: a.service?.name ?? payload.serviceName,
+            durationMins: a.service?.durationMins ?? 30,
+            slotStartIso: a.slotStart,
+            timeLabelIst: new Date(a.slotStart).toLocaleTimeString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              hour: "numeric",
+              minute: "2-digit",
+            }),
+            priceInr: a.priceInr,
+            depositAmountInr: a.depositAmountInr,
+            status: a.status,
+            source: "WALK_IN",
+            triageHasPain: a.triageHasPain,
+            triageSeverity: a.triageSeverity,
+            triageLocation: a.triageLocation,
+            triageSummary: a.triageSummary,
+            triageRawNote: a.triageRawNote,
+          },
+        ]);
+        setToast(`Walk-in booked #${a.bookingCode} · ${payload.patientName}`);
         return { ok: true };
       } catch {
         return { ok: false, error: "Network error while saving walk-in booking." };
@@ -523,7 +597,7 @@ export default function DashboardPage() {
       doctorId: payload.doctorId,
       serviceName: payload.serviceName,
       durationMins: 30,
-      slotStartIso: new Date().toISOString(),
+      slotStartIso: payload.slotStartIso,
       timeLabelIst: payload.timeLabelIst,
       priceInr: 800,
       depositAmountInr: 0,
@@ -642,18 +716,34 @@ export default function DashboardPage() {
         )}
 
         <AnalyticsStrip
-          data={{
-            bookingsToday: appointments.length,
-            bookingsMonth: 184 + appointments.length,
-            depositsCollectedInr: 42500 + totalDeposits,
-            noShowRatePct: 3.8,
-            aiHandledPct: 86,
-          }}
+          data={
+            liveMode
+              ? {
+                  bookingsToday: appointments.length,
+                  bookingsMonth: appointments.length,
+                  depositsCollectedInr: appointments.reduce((s, a) => s + a.priceInr, 0),
+                  noShowRatePct: appointments.length
+                    ? (appointments.filter((a) => a.status === "NO_SHOW").length / appointments.length) * 100
+                    : 0,
+                  aiHandledPct: conversations.length
+                    ? Math.round(
+                        (conversations.filter((c) => !c.aiPaused).length / conversations.length) * 100
+                      )
+                    : 100,
+                }
+              : {
+                  bookingsToday: appointments.length,
+                  bookingsMonth: 184 + appointments.length,
+                  depositsCollectedInr: 42500 + totalDeposits,
+                  noShowRatePct: 3.8,
+                  aiHandledPct: 86,
+                }
+          }
         />
 
         {tab === "board" && (
           <DoctorQueueBoard
-            doctors={DEMO_DOCTORS}
+            doctors={doctors}
             appointments={appointments}
             onStatusChange={handleStatusChange}
             onOpenWalkIn={() => setWalkInOpen(true)}
@@ -729,7 +819,8 @@ export default function DashboardPage() {
 
       <WalkInBookingModal
         open={walkInOpen}
-        doctors={DEMO_DOCTORS}
+        doctors={doctors}
+        services={services}
         onClose={() => setWalkInOpen(false)}
         onCreate={handleCreateWalkIn}
       />

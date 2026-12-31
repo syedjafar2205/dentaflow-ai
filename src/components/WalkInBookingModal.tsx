@@ -1,60 +1,101 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { DashboardDoctor } from "@/types/dashboard";
+
+export interface WalkInServiceOption {
+  id: string;
+  name: string;
+}
 
 interface WalkInBookingModalProps {
   open: boolean;
   doctors: DashboardDoctor[];
+  services: WalkInServiceOption[];
   onClose: () => void;
   onCreate: (payload: {
     patientName: string;
     patientPhone: string;
     doctorId: string;
+    serviceId: string;
     serviceName: string;
+    slotStartIso: string;
     timeLabelIst: string;
     painNote: string;
   }) => void | Promise<{ ok: boolean; error?: string }>;
 }
 
-const SERVICES = [
-  "Checkup + Cleaning",
-  "Teeth Whitening",
-  "Dental Filling",
-  "Root Canal",
-  "Braces Consultation",
-  "Dental Implant",
-];
+function defaultSlotDateTimeLocal(): string {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setMinutes(0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+}
 
 export function WalkInBookingModal({
   open,
   doctors,
+  services,
   onClose,
   onCreate,
 }: WalkInBookingModalProps) {
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("+91 ");
   const [doctorId, setDoctorId] = useState(doctors[0]?.id ?? "");
-  const [serviceName, setServiceName] = useState(SERVICES[0]);
-  const [timeLabelIst, setTimeLabelIst] = useState("5:00 PM");
+  const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
+  const [slotLocal, setSlotLocal] = useState(defaultSlotDateTimeLocal);
   const [painNote, setPainNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Sync selected doctor/service if catalog loads asynchronously in live mode
+  useEffect(() => {
+    if (doctors.length > 0 && !doctors.some((d) => d.id === doctorId)) {
+      setDoctorId(doctors[0].id);
+    }
+  }, [doctors, doctorId]);
+
+  useEffect(() => {
+    if (services.length > 0 && !services.some((s) => s.id === serviceId)) {
+      setServiceId(services[0].id);
+    }
+  }, [services, serviceId]);
 
   if (!open) return null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!patientName.trim() || saving) return;
+    const chosenService = services.find((s) => s.id === serviceId) ?? services[0];
+    const chosenDoctorId = doctorId || doctors[0]?.id || "";
+    if (!chosenService || !chosenDoctorId) {
+      setError("No active doctor or treatment found for this clinic.");
+      return;
+    }
+
+    const parsedDate = new Date(slotLocal);
+    if (Number.isNaN(parsedDate.getTime())) {
+      setError("Choose a valid date and time.");
+      return;
+    }
+
+    const timeLabelIst = parsedDate.toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
     setError(null);
     setSaving(true);
     try {
       const result = await onCreate({
         patientName: patientName.trim(),
         patientPhone: patientPhone.trim(),
-        doctorId: doctorId || doctors[0]?.id || "",
-        serviceName,
+        doctorId: chosenDoctorId,
+        serviceId: chosenService.id,
+        serviceName: chosenService.name,
+        slotStartIso: parsedDate.toISOString(),
         timeLabelIst,
         painNote: painNote.trim(),
       });
@@ -130,10 +171,12 @@ export function WalkInBookingModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">Time (IST)</label>
+              <label className="mb-1 block font-semibold text-slate-700">Date &amp; Time</label>
               <input
-                value={timeLabelIst}
-                onChange={(e) => setTimeLabelIst(e.target.value)}
+                type="datetime-local"
+                required
+                value={slotLocal}
+                onChange={(e) => setSlotLocal(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -141,13 +184,13 @@ export function WalkInBookingModal({
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Treatment</label>
             <select
-              value={serviceName}
-              onChange={(e) => setServiceName(e.target.value)}
+              value={serviceId}
+              onChange={(e) => setServiceId(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
             >
-              {SERVICES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
                 </option>
               ))}
             </select>

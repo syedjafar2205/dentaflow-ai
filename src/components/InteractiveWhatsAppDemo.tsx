@@ -14,10 +14,10 @@ type DemoStep =
   | "handoff";
 
 const SERVICES = [
-  { id: "checkup", name: "Checkup + cleaning", duration: "30 min", price: 800, deposit: 200 },
-  { id: "whitening", name: "Teeth whitening", duration: "60 min", price: 4500, deposit: 500 },
-  { id: "filling", name: "Dental filling", duration: "45 min", price: 1500, deposit: 300 },
-  { id: "rct", name: "Root canal check", duration: "45 min", price: 500, deposit: 200 },
+  { id: "checkup", name: "Checkup + cleaning", duration: "30 min", price: 800 },
+  { id: "whitening", name: "Teeth whitening", duration: "60 min", price: 4500 },
+  { id: "filling", name: "Dental filling", duration: "45 min", price: 1500 },
+  { id: "rct", name: "Root canal check", duration: "45 min", price: 500 },
 ];
 
 const DOCTORS = [
@@ -72,7 +72,6 @@ export function InteractiveWhatsAppDemo() {
     severity: "none",
     location: null,
   });
-  const [paymentChoice, setPaymentChoice] = useState<"upi" | "clinic" | null>(null);
 
   const reset = () => {
     setStep("welcome");
@@ -81,7 +80,6 @@ export function InteractiveWhatsAppDemo() {
     setDay(DAYS[1]);
     setSlot("4:30 PM");
     setTriage({ hasPain: false, severity: "none", location: null });
-    setPaymentChoice(null);
   };
 
   const submitTriage = (note?: string) => {
@@ -314,7 +312,6 @@ export function InteractiveWhatsAppDemo() {
                 <button
                   type="button"
                   onClick={() => {
-                    setPaymentChoice("clinic");
                     setStep("confirmed");
                   }}
                   className="ts-button !py-2 !px-3 !text-xs"
