@@ -5,12 +5,14 @@ services:
     name: dentaflow-web
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    buildCommand: npm ci && npx prisma generate && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
@@ -25,6 +27,8 @@ services:
       - key: SESSION_SECRET
         sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: CRON_SECRET
         sync: false
       - key: NEXT_PUBLIC_APP_URL
         sync: false
