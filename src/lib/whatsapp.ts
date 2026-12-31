@@ -157,8 +157,11 @@ export interface SendWhatsAppOptions {
 export async function sendWhatsAppMessage(
   opts: SendWhatsAppOptions
 ): Promise<{ waMessageId: string; delivered: boolean }> {
-  const version = process.env.META_GRAPH_API_VERSION ?? "v21.0";
-  if (!opts.encryptedAccessToken) {
+  const version = process.env.META_GRAPH_API_VERSION ?? "v25.0";
+  const token = opts.encryptedAccessToken
+    ? decryptSecret(opts.encryptedAccessToken)
+    : process.env.META_WA_ACCESS_TOKEN?.trim() || "";
+  if (!token) {
     logger.warn("Skipping live Meta API call: clinic has no WhatsApp token configured", {
       correlationId: opts.correlationId,
       to: opts.payload.to,
@@ -167,7 +170,6 @@ export async function sendWhatsAppMessage(
     return { waMessageId: `mock_${Date.now()}`, delivered: false };
   }
 
-  const token = decryptSecret(opts.encryptedAccessToken);
   const url = `https://graph.facebook.com/${version}/${opts.phoneNumberId}/messages`;
 
   const res = await fetch(url, {

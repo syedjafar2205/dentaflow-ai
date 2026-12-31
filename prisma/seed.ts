@@ -6,11 +6,13 @@ import { hashPassword } from "../src/lib/crypto";
 const prisma = new PrismaClient();
 
 async function main() {
+  const waPhoneNumberId = process.env.META_PHONE_NUMBER_ID?.trim() || undefined;
   const clinic = await prisma.clinic.upsert({
     where: { slug: "bright-smile-dental" },
-    update: {},
+    update: waPhoneNumberId ? { waPhoneNumberId } : {},
     create: {
       slug: "bright-smile-dental",
+      ...(waPhoneNumberId ? { waPhoneNumberId } : {}),
       name: "Bright Smile Dental Hospital",
       phone: "+91 98201 12233",
       email: "desk@brightsmiledental.in",
@@ -184,7 +186,7 @@ async function main() {
         passwordHash: hashPassword(generatedPassword),
       },
     });
-    if (!process.env.SEED_ADMIN_PASSWORD) {
+    if (!process.env.RENDER && !process.env.SEED_ADMIN_PASSWORD) {
       console.log(`Created admin login: ${adminEmail}`);
       console.log(`One-time generated password: ${generatedPassword}`);
     }
