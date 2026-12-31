@@ -1,4 +1,4 @@
-import { redis } from "@/lib/redis";
+import { getRedis } from "@/lib/redis";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -19,6 +19,7 @@ export async function checkRateLimit(
 ): Promise<RateLimitResult> {
   const namespaced = `rl:${key}`;
   try {
+    const redis = getRedis();
     if (redis.status === "wait") {
       await redis.connect();
     }
