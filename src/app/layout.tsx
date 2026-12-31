@@ -1,28 +1,41 @@
 import type { Metadata } from "next";
-import { Instrument_Sans } from "next/font/google";
+import { DM_Mono, Instrument_Sans, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
+const schibsted = Schibsted_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  variable: "--font-schibsted",
+  display: "swap",
+});
+
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
   variable: "--font-instrument",
+  display: "swap",
+});
+
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-dm-mono",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "DentaFlow AI — WhatsApp booking for dental clinics",
+  title: "DentaFlow AI: WhatsApp booking for dental clinics",
   description:
     "Patients book on WhatsApp, report pain before arrival, and pay at the clinic desk. Reception sees every chair update live with zero double bookings.",
   openGraph: {
-    title: "DentaFlow AI — WhatsApp booking for dental clinics",
+    title: "DentaFlow AI: WhatsApp booking for dental clinics",
     description:
-      "Patients pick a dentist, check real IST slots, and report pain on WhatsApp—then pay Cash or UPI at reception.",
+      "Patients pick a dentist, check real IST slots, and report pain on WhatsApp. Fees are paid in cash or UPI at reception.",
     type: "website",
     locale: "en_IN",
     siteName: "DentaFlow AI",
   },
   twitter: {
     card: "summary",
-    title: "DentaFlow AI — WhatsApp booking for dental clinics",
+    title: "DentaFlow AI: WhatsApp booking for dental clinics",
     description:
       "WhatsApp booking, pain triage, and live chair board for multi-chair dental clinics in India.",
   },
@@ -32,8 +45,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={instrumentSans.variable}>
-      <body className="font-sans antialiased bg-[#f5f7f4] text-[#111816] selection:bg-[#146c43]/15 selection:text-[#111816]">
+    <html
+      lang="en"
+      className={`${schibsted.variable} ${instrument.variable} ${dmMono.variable}`}
+    >
+      <body className="df-paper-grain font-sans text-ink antialiased">
         {children}
       </body>
     </html>

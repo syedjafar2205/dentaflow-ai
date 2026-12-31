@@ -3,11 +3,22 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, Calendar, LogOut, MessageSquare, Settings, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  Calendar,
+  LogOut,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { AnalyticsStrip } from "@/components/AnalyticsStrip";
 import { DoctorQueueBoard } from "@/components/DoctorQueueBoard";
 import { LiveInbox } from "@/components/LiveInbox";
-import { WalkInBookingModal, type WalkInServiceOption } from "@/components/WalkInBookingModal";
+import {
+  WalkInBookingModal,
+  type WalkInServiceOption,
+} from "@/components/WalkInBookingModal";
 import type {
   AppointmentStatus,
   DashboardAppointment,
@@ -31,9 +42,9 @@ const INITIAL_APPTS: DashboardAppointment[] = [
     serviceName: "Checkup + Cleaning",
     durationMins: 30,
     slotStartIso: "2026-12-31T09:00:00+05:30",
-    timeLabelIst: "9:00 AM",
+    timeLabelIst: "09:00",
     priceInr: 800,
-    depositAmountInr: 200,
+    depositAmountInr: 0,
     status: "COMPLETED",
     source: "WHATSAPP",
     triageHasPain: false,
@@ -51,9 +62,9 @@ const INITIAL_APPTS: DashboardAppointment[] = [
     serviceName: "Dental Filling",
     durationMins: 45,
     slotStartIso: "2026-12-31T10:30:00+05:30",
-    timeLabelIst: "10:30 AM",
+    timeLabelIst: "10:30",
     priceInr: 1500,
-    depositAmountInr: 300,
+    depositAmountInr: 0,
     status: "IN_CHAIR",
     source: "WHATSAPP",
     triageHasPain: true,
@@ -71,7 +82,7 @@ const INITIAL_APPTS: DashboardAppointment[] = [
     serviceName: "Root Canal Consultation",
     durationMins: 45,
     slotStartIso: "2026-12-31T16:30:00+05:30",
-    timeLabelIst: "4:30 PM",
+    timeLabelIst: "16:30",
     priceInr: 500,
     depositAmountInr: 0,
     status: "CONFIRMED",
@@ -91,7 +102,7 @@ const INITIAL_APPTS: DashboardAppointment[] = [
     serviceName: "Braces Adjustment",
     durationMins: 30,
     slotStartIso: "2026-12-31T14:00:00+05:30",
-    timeLabelIst: "2:00 PM",
+    timeLabelIst: "14:00",
     priceInr: 1200,
     depositAmountInr: 0,
     status: "CONFIRMED",
@@ -113,28 +124,28 @@ const INITIAL_CONVERSATIONS: DashboardConversation[] = [
     pausedReason: null,
     unreadCount: 1,
     lastMessageText: "Yes, severe throbbing pain in my lower left tooth",
-    lastMessageTime: "4:12 PM",
+    lastMessageTime: "16:12",
     state: "CONFIRMED",
     hasSeverePain: true,
     messages: [
-      { id: "m1", senderKind: "PATIENT", body: "Hi", timeLabel: "4:10 PM" },
+      { id: "m1", senderKind: "PATIENT", body: "Hi", timeLabel: "16:10" },
       {
         id: "m2",
         senderKind: "AI",
         body: "Welcome to Bright Smile Dental. How can we help today?",
-        timeLabel: "4:10 PM",
+        timeLabel: "16:10",
       },
       {
         id: "m3",
         senderKind: "PATIENT",
         body: "Yes, severe throbbing pain in my lower left tooth",
-        timeLabel: "4:12 PM",
+        timeLabel: "16:12",
       },
       {
         id: "m4",
         senderKind: "AI",
-        body: "Noted for Dr. Sara Malik: severe pain (lower left). Booking #DN-1042 confirmed — pay ₹500 at clinic desk.",
-        timeLabel: "4:12 PM",
+        body: "Noted for Dr. Sara Malik: severe pain (lower left). Booking #DN-1042 confirmed. Pay ₹500 at clinic desk.",
+        timeLabel: "16:12",
       },
     ],
   },
@@ -146,21 +157,21 @@ const INITIAL_CONVERSATIONS: DashboardConversation[] = [
     pausedReason: "Patient requested human reception",
     unreadCount: 2,
     lastMessageText: "Can I get a GST invoice for insurance?",
-    lastMessageTime: "4:18 PM",
+    lastMessageTime: "16:18",
     state: "HUMAN_HANDOFF",
     messages: [
-      { id: "m5", senderKind: "PATIENT", body: "Talk to reception", timeLabel: "4:17 PM" },
+      { id: "m5", senderKind: "PATIENT", body: "Talk to reception", timeLabel: "16:17" },
       {
         id: "m6",
         senderKind: "AI",
-        body: "Of course. Connecting you to our reception team right away.",
-        timeLabel: "4:17 PM",
+        body: "Connecting you to reception now.",
+        timeLabel: "16:17",
       },
       {
         id: "m7",
         senderKind: "PATIENT",
         body: "Can I get a GST invoice for insurance?",
-        timeLabel: "4:18 PM",
+        timeLabel: "16:18",
       },
     ],
   },
@@ -190,10 +201,9 @@ export default function DashboardPage() {
   const [waPhoneNumberId, setWaPhoneNumberId] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [toast, setToast] = useState<string | null>(
-    "Sample booking #DN-1042 · Today 4:30 PM · Root Canal · Pay ₹500 at clinic"
+    "Sample booking #DN-1042 at 16:30. Root canal check, pay ₹500 at clinic."
   );
 
-  // Detect authenticated session, hydrate live DB records, and subscribe to SSE
   useEffect(() => {
     let source: EventSource | null = null;
     fetch("/api/auth/me")
@@ -203,7 +213,6 @@ export default function DashboardPage() {
         setLiveMode(true);
         setToast(null);
 
-        // Hydrate real clinic doctors, services, appointments, conversations, and settings from PostgreSQL
         try {
           const [catalogRes, apptRes, convRes, settingsRes] = await Promise.all([
             fetch("/api/clinics/catalog"),
@@ -213,10 +222,16 @@ export default function DashboardPage() {
           ]);
 
           if (catalogRes.ok) {
-            const { doctors: docRows = [], services: svcRows = [] } = (await catalogRes.json()) as {
-              doctors?: Array<{ id: string; name: string; chairLabel: string | null; specialization: string }>;
-              services?: Array<{ id: string; name: string }>;
-            };
+            const { doctors: docRows = [], services: svcRows = [] } =
+              (await catalogRes.json()) as {
+                doctors?: Array<{
+                  id: string;
+                  name: string;
+                  chairLabel: string | null;
+                  specialization: string;
+                }>;
+                services?: Array<{ id: string; name: string }>;
+              };
             setDoctors(
               docRows.map((d) => ({
                 id: d.id,
@@ -260,8 +275,9 @@ export default function DashboardPage() {
                 slotStartIso: r.slotStart,
                 timeLabelIst: new Date(r.slotStart).toLocaleTimeString("en-IN", {
                   timeZone: "Asia/Kolkata",
-                  hour: "numeric",
+                  hour: "2-digit",
                   minute: "2-digit",
+                  hour12: false,
                 }),
                 priceInr: r.priceInr,
                 depositAmountInr: r.depositAmountInr,
@@ -288,7 +304,12 @@ export default function DashboardPage() {
                 lastMessageAt: string;
                 state: string;
                 patient: { name: string };
-                messages: Array<{ id: string; senderKind: "PATIENT" | "AI" | "STAFF" | "SYSTEM"; body: string; createdAt: string }>;
+                messages: Array<{
+                  id: string;
+                  senderKind: "PATIENT" | "AI" | "STAFF" | "SYSTEM";
+                  body: string;
+                  createdAt: string;
+                }>;
               }>;
             };
             setConversations(
@@ -302,8 +323,9 @@ export default function DashboardPage() {
                 lastMessageText: c.lastMessageText ?? "",
                 lastMessageTime: new Date(c.lastMessageAt).toLocaleTimeString("en-IN", {
                   timeZone: "Asia/Kolkata",
-                  hour: "numeric",
+                  hour: "2-digit",
                   minute: "2-digit",
+                  hour12: false,
                 }),
                 state: c.state,
                 messages: [...c.messages].reverse().map((m) => ({
@@ -312,8 +334,9 @@ export default function DashboardPage() {
                   body: m.body,
                   timeLabel: new Date(m.createdAt).toLocaleTimeString("en-IN", {
                     timeZone: "Asia/Kolkata",
-                    hour: "numeric",
+                    hour: "2-digit",
                     minute: "2-digit",
+                    hour12: false,
                   }),
                 })),
               }))
@@ -322,14 +345,18 @@ export default function DashboardPage() {
 
           if (settingsRes.ok) {
             const { clinic } = (await settingsRes.json()) as {
-              clinic?: { name?: string; googleReviewUrl?: string | null; waPhoneNumberId?: string | null };
+              clinic?: {
+                name?: string;
+                googleReviewUrl?: string | null;
+                waPhoneNumberId?: string | null;
+              };
             };
             if (clinic?.name) setClinicName(clinic.name);
             if (clinic?.googleReviewUrl) setGoogleReviewUrl(clinic.googleReviewUrl);
             if (clinic?.waPhoneNumberId) setWaPhoneNumberId(clinic.waPhoneNumberId);
           }
         } catch {
-          setErrorBanner("Connected to session, but could not load clinic records. Refresh to retry.");
+          setErrorBanner("Could not load clinic records. Refresh the page to retry.");
         }
 
         source = new EventSource("/api/events");
@@ -340,7 +367,9 @@ export default function DashboardPage() {
             };
             if (parsed.payload?.bookingCode) {
               setToast(
-                `New live booking #${parsed.payload.bookingCode} · ${parsed.payload.serviceName ?? "Appointment"}`
+                `New booking #${parsed.payload.bookingCode}: ${
+                  parsed.payload.serviceName ?? "Appointment"
+                }`
               );
             }
           } catch {
@@ -355,11 +384,16 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const handleStatusChange = async (appointmentId: string, nextStatus: AppointmentStatus) => {
+  const handleStatusChange = async (
+    appointmentId: string,
+    nextStatus: AppointmentStatus
+  ) => {
     setErrorBanner(null);
     const previous = appointments;
     setAppointments((prev) =>
-      prev.map((a) => (a.id === appointmentId ? { ...a, status: nextStatus } : a))
+      prev.map((a) =>
+        a.id === appointmentId ? { ...a, status: nextStatus } : a
+      )
     );
     const appt = appointments.find((a) => a.id === appointmentId);
 
@@ -373,22 +407,29 @@ export default function DashboardPage() {
         if (!res.ok) {
           const data = (await res.json()) as { error?: string };
           setAppointments(previous);
-          setErrorBanner(data.error ?? "Could not update appointment status. Try again.");
+          setErrorBanner(
+            data.error ?? "Could not update visit status. Try again."
+          );
           return;
         }
       } catch {
         setAppointments(previous);
-        setErrorBanner("Network error while updating appointment status.");
+        setErrorBanner("Network error while updating visit status.");
         return;
       }
     }
 
     if (appt && nextStatus === "COMPLETED") {
-      setToast(`Marked #${appt.bookingCode} Completed · Aftercare & review link queued`);
+      setToast(
+        `Visit #${appt.bookingCode} completed. Aftercare and review link queued.`
+      );
     }
   };
 
-  const handleToggleAi = async (conversationId: string, nextAiPaused: boolean) => {
+  const handleToggleAi = async (
+    conversationId: string,
+    nextAiPaused: boolean
+  ) => {
     setErrorBanner(null);
     const previous = conversations;
     setConversations((prev) =>
@@ -397,7 +438,7 @@ export default function DashboardPage() {
           ? {
               ...c,
               aiPaused: nextAiPaused,
-              pausedReason: nextAiPaused ? "Manual takeover by reception" : null,
+              pausedReason: nextAiPaused ? "manual takeover by reception" : null,
               unreadCount: 0,
             }
           : c
@@ -423,7 +464,10 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSendReply = async (conversationId: string, body: string): Promise<boolean> => {
+  const handleSendReply = async (
+    conversationId: string,
+    body: string
+  ): Promise<boolean> => {
     setErrorBanner(null);
     const previous = conversations;
     setConversations((prev) =>
@@ -432,13 +476,18 @@ export default function DashboardPage() {
           ? {
               ...c,
               aiPaused: true,
-              pausedReason: "Manual reply by reception",
+              pausedReason: "manual reply by reception",
               unreadCount: 0,
               lastMessageText: body,
               lastMessageTime: "Now",
               messages: [
                 ...c.messages,
-                { id: `staff_${Date.now()}`, senderKind: "STAFF", body, timeLabel: "Now" },
+                {
+                  id: `staff_${Date.now()}`,
+                  senderKind: "STAFF",
+                  body,
+                  timeLabel: "Now",
+                },
               ],
             }
           : c
@@ -455,12 +504,16 @@ export default function DashboardPage() {
         if (!res.ok) {
           const data = (await res.json()) as { error?: string };
           setConversations(previous);
-          setErrorBanner(data.error ?? "Could not send WhatsApp reply. Your draft is still here.");
+          setErrorBanner(
+            data.error ?? "Could not send reply. Your draft is still in the box."
+          );
           return false;
         }
       } catch {
         setConversations(previous);
-        setErrorBanner("Network error while sending WhatsApp reply. Your draft is still here.");
+        setErrorBanner(
+          "Network error while sending reply. Your draft is still in the box."
+        );
         return false;
       }
     }
@@ -471,7 +524,9 @@ export default function DashboardPage() {
     setSavedNotice(null);
     setErrorBanner(null);
     if (!liveMode) {
-      setSavedNotice("Preview mode: sign in with a connected PostgreSQL database to persist settings.");
+      setSavedNotice(
+        "Preview mode: sign in with a connected PostgreSQL database to save changes."
+      );
       return;
     }
     setSavingSettings(true);
@@ -487,12 +542,16 @@ export default function DashboardPage() {
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setErrorBanner(data.error ?? "Could not save clinic settings. Check your inputs.");
+        setErrorBanner(
+          data.error ?? "Could not save settings. Check your inputs and retry."
+        );
         return;
       }
-      setSavedNotice("Clinic settings saved securely.");
+      setSavedNotice("Clinic settings saved.");
     } catch {
-      setErrorBanner("Network error while saving settings. Your entries are still here.");
+      setErrorBanner(
+        "Network error while saving settings. Your entries are still here."
+      );
     } finally {
       setSavingSettings(false);
     }
@@ -549,7 +608,10 @@ export default function DashboardPage() {
           };
         };
         if (!res.ok || !data.appointment) {
-          return { ok: false, error: data.error ?? "Could not save walk-in booking." };
+          return {
+            ok: false,
+            error: data.error ?? "Could not save walk-in booking.",
+          };
         }
         const a = data.appointment;
         setAppointments((prev) => [
@@ -565,8 +627,9 @@ export default function DashboardPage() {
             slotStartIso: a.slotStart,
             timeLabelIst: new Date(a.slotStart).toLocaleTimeString("en-IN", {
               timeZone: "Asia/Kolkata",
-              hour: "numeric",
+              hour: "2-digit",
               minute: "2-digit",
+              hour12: false,
             }),
             priceInr: a.priceInr,
             depositAmountInr: a.depositAmountInr,
@@ -579,10 +642,13 @@ export default function DashboardPage() {
             triageRawNote: a.triageRawNote,
           },
         ]);
-        setToast(`Walk-in booked #${a.bookingCode} · ${payload.patientName}`);
+        setToast(`Walk-in booked #${a.bookingCode} for ${payload.patientName}.`);
         return { ok: true };
       } catch {
-        return { ok: false, error: "Network error while saving walk-in booking." };
+        return {
+          ok: false,
+          error: "Network error while saving walk-in booking.",
+        };
       }
     }
 
@@ -610,7 +676,9 @@ export default function DashboardPage() {
       triageRawNote: hasPain ? payload.painNote : null,
     };
     setAppointments((prev) => [...prev, newAppt]);
-    setToast(`Walk-in booked #${code} · ${payload.patientName} at ${payload.timeLabelIst} (preview)`);
+    setToast(
+      `Walk-in booked #${code} for ${payload.patientName} at ${payload.timeLabelIst} (preview).`
+    );
     return { ok: true };
   };
 
@@ -619,81 +687,106 @@ export default function DashboardPage() {
     .reduce((sum, a) => sum + a.depositAmountInr, 0);
 
   return (
-    <div className="min-h-screen bg-clinical-grid">
+    <div className="min-h-[100dvh] bg-paper">
       {toast && (
-        <div className="animate-toast-in fixed bottom-4 right-4 z-40 flex max-w-md items-center gap-3 rounded-xl border border-emerald-500/30 bg-[#111816] px-4 py-3 text-xs text-white shadow-xl">
-          <Bell className="h-4 w-4 shrink-0 text-emerald-400" />
+        <div
+          role="status"
+          className="df-enter fixed bottom-5 right-5 z-toast flex max-w-md items-center gap-3 rounded-card bg-ink px-4 py-3 text-xs text-paper shadow-lift"
+        >
+          <Bell
+            className="h-4 w-4 shrink-0 text-accent-soft"
+            aria-hidden="true"
+          />
           <span className="flex-1 font-medium">{toast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="px-1.5 py-1 text-[11px] font-medium text-white/70 hover:text-white"
+            className="min-h-[32px] rounded-input px-2.5 py-1 text-xs font-medium text-paper whitespace-nowrap hover:bg-ink-surface focus-visible:outline-accent-soft"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <header className="flex flex-wrap items-center justify-between gap-4">
+      <div className="df-container space-y-6 py-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-5">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d7ddd7] bg-white text-[#37453e] hover:bg-[#f0f3ef]"
+              className="df-btn df-btn-app !px-2.5"
               aria-label="Back to website"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
             <div>
-              <h1 className="text-lg font-semibold tracking-tight text-[#111816]">
-                Bright Smile Dental — Clinic board
+              <h1 className="!max-w-none text-xl font-bold text-ink">
+                Bright Smile Dental: Clinic board
               </h1>
-              <p className="flex items-center gap-1.5 text-xs text-[#54635c]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#146c43]" />
-                {liveMode ? "Live clinic session · SSE connected" : "Sample preview data"} · IST (Asia/Kolkata)
+              <p className="flex items-center gap-1.5 text-xs text-muted">
+                <ShieldCheck
+                  className="h-3.5 w-3.5 shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <span>
+                  {liveMode
+                    ? "Live clinic session, SSE connected (IST)"
+                    : "Sample preview data (IST)"}
+                </span>
               </p>
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-[#d7ddd7] bg-white p-1">
+          <nav
+            aria-label="Dashboard sections"
+            className="flex flex-wrap items-center gap-1.5 rounded-card bg-paper-2 p-1"
+          >
             <button
               type="button"
               onClick={() => setTab("board")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                tab === "board" ? "bg-[#146c43] text-white" : "text-[#4a5952] hover:bg-[#f3f6f2]"
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                tab === "board"
+                  ? "bg-accent text-accent-ink"
+                  : "text-ink-2 hover:bg-paper-3 hover:text-ink"
               }`}
             >
-              <Calendar className="h-3.5 w-3.5" />
-              Doctor board
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Doctor board</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("inbox")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                tab === "inbox" ? "bg-[#146c43] text-white" : "text-[#4a5952] hover:bg-[#f3f6f2]"
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                tab === "inbox"
+                  ? "bg-accent text-accent-ink"
+                  : "text-ink-2 hover:bg-paper-3 hover:text-ink"
               }`}
             >
-              <MessageSquare className="h-3.5 w-3.5" />
-              WhatsApp inbox
+              <MessageSquare
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>WhatsApp inbox</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("settings")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                tab === "settings" ? "bg-[#146c43] text-white" : "text-[#4a5952] hover:bg-[#f3f6f2]"
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                tab === "settings"
+                  ? "bg-accent text-accent-ink"
+                  : "text-ink-2 hover:bg-paper-3 hover:text-ink"
               }`}
             >
-              <Settings className="h-3.5 w-3.5" />
-              Clinic settings
+              <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Settings</span>
             </button>
             {liveMode && (
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#4a5952] hover:bg-red-50 hover:text-red-700"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium text-ink-2 whitespace-nowrap transition-colors duration-150 hover:bg-urgent-soft hover:text-urgent"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
+                <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Sign out</span>
               </button>
             )}
           </nav>
@@ -702,13 +795,13 @@ export default function DashboardPage() {
         {errorBanner && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
+            className="flex items-center justify-between gap-3 rounded-card bg-urgent-soft px-4 py-3 text-sm font-medium text-urgent"
           >
             <span>{errorBanner}</span>
             <button
               type="button"
               onClick={() => setErrorBanner(null)}
-              className="font-semibold underline"
+              className="underline whitespace-nowrap"
             >
               Dismiss
             </button>
@@ -721,13 +814,21 @@ export default function DashboardPage() {
               ? {
                   bookingsToday: appointments.length,
                   bookingsMonth: appointments.length,
-                  depositsCollectedInr: appointments.reduce((s, a) => s + a.priceInr, 0),
+                  depositsCollectedInr: appointments.reduce(
+                    (s, a) => s + a.priceInr,
+                    0
+                  ),
                   noShowRatePct: appointments.length
-                    ? (appointments.filter((a) => a.status === "NO_SHOW").length / appointments.length) * 100
+                    ? (appointments.filter((a) => a.status === "NO_SHOW")
+                        .length /
+                        appointments.length) *
+                      100
                     : 0,
                   aiHandledPct: conversations.length
                     ? Math.round(
-                        (conversations.filter((c) => !c.aiPaused).length / conversations.length) * 100
+                        (conversations.filter((c) => !c.aiPaused).length /
+                          conversations.length) *
+                          100
                       )
                     : 100,
                 }
@@ -759,59 +860,72 @@ export default function DashboardPage() {
         )}
 
         {tab === "settings" && (
-          <section className="rounded-2xl border border-[#d7ddd7] bg-white p-6 space-y-5">
+          <section className="space-y-6 rounded-card bg-surface p-6 shadow-card">
             <div>
-              <h2 className="text-base font-semibold text-[#111816]">Clinic settings &amp; encrypted keys</h2>
-              <p className="text-xs text-[#54635c]">
-                Secrets are encrypted at rest with AES-256-GCM before saving to PostgreSQL.
-                {!liveMode && " (Preview mode — sign in to persist changes.)"}
+              <h2 className="text-xl font-bold text-ink">
+                Clinic settings and keys
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Secrets are encrypted with AES-256-GCM before saving to
+                PostgreSQL.
+                {!liveMode && " Preview mode: sign in to save changes."}
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-sm">
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-[#37453e]">Clinic name</span>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-ink-2">
+                  Clinic name
+                </span>
                 <input
                   value={clinicName}
                   onChange={(e) => setClinicName(e.target.value)}
-                  className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
+                  className="df-input df-input-app"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-[#37453e]">Google Review link</span>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-ink-2">
+                  Google Review link
+                </span>
                 <input
                   value={googleReviewUrl}
                   onChange={(e) => setGoogleReviewUrl(e.target.value)}
-                  className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
+                  className="df-input df-input-app"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-[#37453e]">Meta WhatsApp Phone Number ID</span>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-ink-2">
+                  Meta WhatsApp Phone Number ID
+                </span>
                 <input
                   value={waPhoneNumberId}
                   onChange={(e) => setWaPhoneNumberId(e.target.value)}
                   placeholder="Enter Phone Number ID"
-                  className="w-full rounded-lg border border-[#cfd6cf] px-3 py-2 focus:border-[#146c43] focus:outline-none"
+                  className="df-input df-input-app"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-[#37453e]">Payment mode</span>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-ink-2">
+                  Payment mode
+                </span>
                 <input
                   readOnly
-                  value="Pay at clinic (Cash / Desk UPI) — direct hospital billing"
-                  className="w-full rounded-lg border border-[#e3e8e3] bg-[#f8faf7] px-3 py-2 text-[#54635c]"
+                  value="Pay at clinic (cash or UPI at desk)"
+                  className="df-input df-input-app bg-paper-2 text-muted"
                 />
               </label>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={savingSettings}
                 onClick={handleSaveSettings}
-                className="ts-button !py-2 !px-4 !text-xs"
+                className="df-btn df-btn-primary df-btn-app"
               >
-                {savingSettings ? "Saving..." : "Save settings"}
+                {savingSettings ? "Saving…" : "Save settings"}
               </button>
-              {savedNotice && <span className="text-xs text-[#54635c]">{savedNotice}</span>}
+              <p className="min-h-[1lh] text-sm text-muted">
+                {savedNotice ?? " "}
+              </p>
             </div>
           </section>
         )}

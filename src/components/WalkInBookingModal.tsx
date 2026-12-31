@@ -49,7 +49,6 @@ export function WalkInBookingModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Sync selected doctor/service if catalog loads asynchronously in live mode
   useEffect(() => {
     if (doctors.length > 0 && !doctors.some((d) => d.id === doctorId)) {
       setDoctorId(doctors[0].id);
@@ -70,7 +69,7 @@ export function WalkInBookingModal({
     const chosenService = services.find((s) => s.id === serviceId) ?? services[0];
     const chosenDoctorId = doctorId || doctors[0]?.id || "";
     if (!chosenService || !chosenDoctorId) {
-      setError("No active doctor or treatment found for this clinic.");
+      setError("Add an active doctor and treatment before booking.");
       return;
     }
 
@@ -100,7 +99,7 @@ export function WalkInBookingModal({
         painNote: painNote.trim(),
       });
       if (result && !result.ok) {
-        setError(result.error ?? "Could not book walk-in slot. Check details and try again.");
+        setError(result.error ?? "Could not book this slot. Check the details and try again.");
         return;
       }
       setPatientName("");
@@ -113,55 +112,68 @@ export function WalkInBookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-scrim p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="New Walk-In Booking"
-        className="animate-modal-enter w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+        aria-label="New walk-in booking"
+        className="df-enter w-full max-w-md rounded-card bg-surface p-6 shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">Quick Walk-In Booking</h2>
+          <h2 className="text-xl font-bold text-ink">New walk-in booking</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-input p-1.5 text-muted hover:bg-paper-2 hover:text-ink"
             aria-label="Close modal"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={submit} className="space-y-3 text-xs">
+        <form onSubmit={submit} className="space-y-3.5 text-sm">
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Patient Name</label>
+            <label htmlFor="walkin-name" className="mb-1 block text-xs font-medium text-ink-2">
+              Patient name
+            </label>
             <input
+              id="walkin-name"
+              name="patientName"
               required
               value={patientName}
               onChange={(e) => setPatientName(e.target.value)}
-              placeholder="e.g. Rohan Sharma"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              placeholder="Rohan Sharma"
+              className="df-input df-input-app"
             />
           </div>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">WhatsApp Phone</label>
+            <label htmlFor="walkin-phone" className="mb-1 block text-xs font-medium text-ink-2">
+              WhatsApp phone
+            </label>
             <input
+              id="walkin-phone"
+              name="patientPhone"
+              type="tel"
               required
               value={patientPhone}
               onChange={(e) => setPatientPhone(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              className="df-input df-input-app"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">Dentist</label>
+              <label htmlFor="walkin-doctor" className="mb-1 block text-xs font-medium text-ink-2">
+                Dentist
+              </label>
               <select
+                id="walkin-doctor"
+                name="doctorId"
                 value={doctorId}
                 onChange={(e) => setDoctorId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+                className="df-input df-input-app"
               >
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -171,22 +183,30 @@ export function WalkInBookingModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">Date &amp; Time</label>
+              <label htmlFor="walkin-datetime" className="mb-1 block text-xs font-medium text-ink-2">
+                Date and time
+              </label>
               <input
+                id="walkin-datetime"
+                name="slotLocal"
                 type="datetime-local"
                 required
                 value={slotLocal}
                 onChange={(e) => setSlotLocal(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+                className="df-input df-input-app"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Treatment</label>
+            <label htmlFor="walkin-service" className="mb-1 block text-xs font-medium text-ink-2">
+              Treatment
+            </label>
             <select
+              id="walkin-service"
+              name="serviceId"
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              className="df-input df-input-app"
             >
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -196,37 +216,42 @@ export function WalkInBookingModal({
             </select>
           </div>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">
-              Pain / Triage Note (optional)
+            <label htmlFor="walkin-pain" className="mb-1 block text-xs font-medium text-ink-2">
+              Pain or triage note (optional)
             </label>
             <input
+              id="walkin-pain"
+              name="painNote"
               value={painNote}
               onChange={(e) => setPainNote(e.target.value)}
-              placeholder="e.g. Severe throbbing pain lower left molar"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              placeholder="Severe throbbing pain, lower left molar"
+              className="df-input df-input-app"
             />
           </div>
 
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-              {error}
-            </p>
-          )}
+          <p
+            role="alert"
+            className={`min-h-[1lh] text-xs font-medium ${
+              error ? "text-urgent" : "text-transparent"
+            }`}
+          >
+            {error ?? " "}
+          </p>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+              className="df-btn df-btn-app"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#146c43] px-4 py-2 font-semibold text-white hover:bg-[#0f5635]"
+              className="df-btn df-btn-primary df-btn-app"
             >
-              {saving ? "Booking..." : "Book Slot"}
+              {saving ? "Booking…" : "Book slot"}
             </button>
           </div>
         </form>

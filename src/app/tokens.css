@@ -1,0 +1,111 @@
+:root {
+  /* Dose palette — warm morning paper, green-black ink, pharmacy green */
+  --color-paper: oklch(97.6% 0.011 88);
+  --color-paper-2: oklch(96.2% 0.018 158);
+  --color-paper-3: oklch(92.8% 0.032 160);
+  --color-surface: oklch(99.2% 0.006 88);
+  --color-ink: oklch(21% 0.025 170);
+  --color-ink-2: oklch(31% 0.02 170);
+  --color-muted: oklch(44% 0.024 165);
+  --color-rule: oklch(85.5% 0.022 142);
+
+  /* Signal & semantic clinical roles */
+  --color-accent: oklch(43% 0.125 160);
+  --color-accent-deep: oklch(36% 0.105 162);
+  --color-accent-soft: oklch(90% 0.055 160);
+  --color-accent-ink: oklch(98.8% 0.006 160);
+  --color-focus: oklch(41% 0.14 160);
+
+  /* Clinical triage roles (high contrast >= 4.5:1) */
+  --color-urgent: oklch(47% 0.185 25);
+  --color-urgent-deep: oklch(40% 0.165 25);
+  --color-urgent-soft: oklch(94.5% 0.03 25);
+  --color-urgent-ink: oklch(98.8% 0.006 25);
+  --color-caution: oklch(42% 0.105 70);
+  --color-caution-soft: oklch(93.5% 0.05 84);
+
+  /* Translucent plastic tints (never a state signal) */
+  --p-mon: oklch(86% 0.048 22);
+  --p-tue: oklch(88% 0.052 64);
+  --p-wed: oklch(92% 0.056 98);
+  --p-thu: oklch(87.5% 0.068 160);
+  --p-fri: oklch(88% 0.045 210);
+  --p-sat: oklch(85.5% 0.042 270);
+  --p-sun: oklch(85.5% 0.044 322);
+  --light: oklch(99.3% 0.014 84);
+  --glint: oklch(99.6% 0.004 88);
+
+  /* Neutral alpha helpers */
+  --scrim-ink: oklch(18% 0.02 170 / 0.56);
+  --ink-line-on-dark: oklch(96% 0.01 160 / 0.16);
+  --ink-surface-on-dark: oklch(98% 0.008 160 / 0.06);
+  --ink-muted-on-dark: oklch(80% 0.016 160);
+
+  /* Typography */
+  --font-display: var(--font-schibsted), "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-instrument), "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-dm-mono), "DM Mono", ui-monospace, monospace;
+
+  --display-weight: 700;
+  --tracking-display: -0.03em;
+
+  /* Type scale */
+  --text-display: clamp(2.5rem, 5.2vw, 4.75rem);
+  --text-display-s: clamp(2.1rem, 4vw, 3.5rem);
+  --text-section: clamp(1.95rem, 3.3vw, 3.1rem);
+  --text-title: 1.375rem;
+  --text-lead: 1.1875rem;
+  --text-md: 1rem;
+  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+
+  /* Spacing scale */
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+  --space-4xl: 9rem;
+
+  /* Rhythm & container */
+  --container: 84rem;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --gap-columns: 2rem;
+  --section-gap-s: clamp(4.5rem, 8vw, 7.5rem);
+  --section-gap: clamp(5rem, 9vw, 8.75rem);
+  --section-gap-l: clamp(5.5rem, 10vw, 10rem);
+
+  /* Radii */
+  --radius-card: 14px;
+  --radius-input: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+
+  /* Elevation (offset + blur only, never zero-offset glow) */
+  --shadow-card: 0 1px 2px oklch(30% 0.03 165 / 0.08), 0 22px 44px -26px oklch(34% 0.06 165 / 0.28);
+  --shadow-lift: 0 1px 1px oklch(30% 0.03 165 / 0.1), 8px 18px 28px -14px oklch(34% 0.06 165 / 0.28), 18px 40px 56px -30px oklch(36% 0.06 165 / 0.24);
+  --shadow-rim: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-rule), 0 3px 0 var(--color-rule);
+  --shadow-rim-primary: 0 0 0 1px var(--color-accent-deep), 0 3px 0 var(--color-accent-deep);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Z-index layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}

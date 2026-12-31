@@ -13,13 +13,13 @@ interface ChatMsg {
 const QUICK_QUESTIONS = [
   "How much is cleaning?",
   "Are you open Sunday?",
-  "My lower left tooth hurts",
+  "Lower left tooth hurts",
   "Talk to reception",
 ];
 
 /**
  * Floating AI Receptionist widget grounded in clinic data.
- * Clearly labeled as a demo assistant when running on sample clinic data.
+ * Clearly labeled as a sample-clinic demo assistant.
  */
 export function AiReceptionistWidget() {
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function AiReceptionistWidget() {
     {
       id: "welcome",
       sender: "ai",
-      text: "Hi, I'm the AI receptionist for Bright Smile Dental (sample clinic). Ask about prices, hours, doctors, or tooth pain.",
+      text: "Ask about prices, hours, doctors, or tooth pain at Bright Smile Dental (sample clinic).",
     },
   ]);
 
@@ -47,15 +47,20 @@ export function AiReceptionistWidget() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: trimmed }),
       });
-      const data = (await res.json()) as { reply?: string; intent?: string; error?: string };
+      const data = (await res.json()) as {
+        reply?: string;
+        intent?: string;
+        error?: string;
+      };
       if (!res.ok) {
-        // Keep typed input so user can retry immediately
         setMessages((prev) => [
           ...prev,
           {
             id: `e_${Date.now()}`,
             sender: "ai",
-            text: data.error ?? "Sorry, I could not answer that right now. Try again.",
+            text:
+              data.error ??
+              "Could not answer right now. Your text is still in the box. Try again.",
           },
         ]);
         return;
@@ -66,7 +71,7 @@ export function AiReceptionistWidget() {
         {
           id: `a_${Date.now()}`,
           sender: "ai",
-          text: data.reply ?? "Sorry, I could not answer that right now.",
+          text: data.reply ?? "Could not answer right now.",
           intent: data.intent,
         },
       ]);
@@ -76,7 +81,7 @@ export function AiReceptionistWidget() {
         {
           id: `e_${Date.now()}`,
           sender: "ai",
-          text: "Could not reach the receptionist service. Your message is still in the box—try again.",
+          text: "Could not reach the receptionist service. Your text is still in the box. Try again.",
         },
       ]);
     } finally {
@@ -85,39 +90,41 @@ export function AiReceptionistWidget() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-5 right-5 z-toast">
       {open ? (
         <div
           role="dialog"
-          aria-label="AI Receptionist"
-          className="animate-modal-enter flex h-[440px] w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[#cfd6cf] bg-white shadow-2xl"
+          aria-label="AI receptionist"
+          className="df-enter flex h-[440px] w-[340px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-card bg-surface shadow-lift"
         >
-          <header className="flex items-center justify-between border-b border-[#e3e8e3] bg-[#146c43] px-4 py-3 text-white">
+          <header className="flex items-center justify-between bg-accent px-4 py-3 text-accent-ink">
             <div>
-              <p className="text-sm font-semibold">AI Receptionist</p>
-              <p className="text-[11px] text-emerald-100">Demo assistant · sample clinic</p>
+              <p className="text-sm font-medium">AI receptionist</p>
+              <p className="text-xs opacity-90">Demo assistant, sample clinic</p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-white/80 hover:bg-white/10 hover:text-white"
+              className="rounded-input p-1.5 text-accent-ink hover:bg-accent-deep"
               aria-label="Close chat"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </header>
 
-          <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#f3f6f2] p-3.5 text-xs">
+          <div className="flex-1 space-y-2.5 overflow-y-auto bg-paper p-3.5 text-xs">
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}
+                className={`flex ${
+                  m.sender === "user" ? "justify-end" : "justify-start"
+                }`}
               >
                 <div
-                  className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3 py-2 leading-relaxed shadow-sm ${
+                  className={`max-w-[85%] whitespace-pre-line rounded-input px-3 py-2 leading-relaxed ${
                     m.sender === "user"
-                      ? "rounded-tr-sm bg-[#146c43] text-white"
-                      : "rounded-tl-sm bg-white text-[#111816]"
+                      ? "bg-accent text-accent-ink"
+                      : "bg-surface text-ink"
                   }`}
                 >
                   {m.text}
@@ -126,20 +133,20 @@ export function AiReceptionistWidget() {
             ))}
             {loading && (
               <div className="flex justify-start">
-                <div className="rounded-2xl bg-white px-3 py-2 text-[#607069] shadow-sm">
-                  Checking clinic details...
+                <div className="rounded-input bg-surface px-3 py-2 text-muted">
+                  Checking clinic details…
                 </div>
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 border-t border-[#e8ede8] bg-white px-3 pt-2">
+          <div className="flex flex-wrap gap-1.5 border-t border-rule bg-surface px-3 pt-2.5">
             {QUICK_QUESTIONS.map((q) => (
               <button
                 key={q}
                 type="button"
                 onClick={() => sendMessage(q)}
-                className="rounded-full border border-[#d7ddd7] bg-[#f8faf7] px-2.5 py-1 text-[11px] text-[#37453e] hover:border-[#146c43] hover:text-[#146c43]"
+                className="rounded-pill bg-paper-2 px-2.5 py-1 text-xs text-ink-2 whitespace-nowrap transition-colors duration-150 hover:bg-paper-3 hover:text-ink"
               >
                 {q}
               </button>
@@ -151,22 +158,27 @@ export function AiReceptionistWidget() {
               e.preventDefault();
               sendMessage(input);
             }}
-            className="flex items-center gap-2 bg-white p-3"
+            className="flex items-center gap-2 bg-surface p-3"
           >
+            <label htmlFor="ai-widget-input" className="sr-only">
+              Ask about prices, hours, or pain
+            </label>
             <input
+              id="ai-widget-input"
+              name="question"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about prices, hours, pain..."
-              className="flex-1 rounded-lg border border-[#cfd6cf] px-3 py-2 text-xs text-[#111816] focus:border-[#146c43] focus:outline-none"
+              placeholder="Ask about prices, hours, pain"
+              className="df-input df-input-app flex-1"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#146c43] text-white hover:bg-[#0f5635]"
+              className="df-btn df-btn-primary df-btn-app !px-3"
               aria-label="Send message"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           </form>
         </div>
@@ -174,10 +186,10 @@ export function AiReceptionistWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="ts-button shadow-lg"
+          className="df-btn df-btn-primary shadow-lift"
         >
-          <MessageCircle className="h-4 w-4" />
-          Ask AI receptionist
+          <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Ask receptionist</span>
         </button>
       )}
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { Bot, CalendarCheck, IndianRupee, UserX } from "lucide-react";
 import type { AnalyticsSummary } from "@/types/dashboard";
 
 interface AnalyticsStripProps {
@@ -9,69 +8,57 @@ interface AnalyticsStripProps {
   loading?: boolean;
 }
 
+/**
+ * Hairline-separated stat strip in tabular numerals.
+ * Zero icon tiles, zero cards inside cards.
+ */
 export function AnalyticsStrip({ data, loading }: AnalyticsStripProps) {
-  const cards = [
+  const stats = [
     {
-      label: "Bookings (Today / Month)",
+      label: "Bookings today / month",
       value: `${data.bookingsToday} / ${data.bookingsMonth}`,
       sub: "Live IST schedule",
-      icon: CalendarCheck,
-      accent: "text-emerald-600 bg-emerald-50",
     },
     {
-      label: "Est. Visit Fees",
+      label: "Estimated visit fees",
       value: `₹${data.depositsCollectedInr.toLocaleString("en-IN")}`,
-      sub: "Pay at clinic (Cash / UPI)",
-      icon: IndianRupee,
-      accent: "text-[#146c43] bg-emerald-50",
+      sub: "Cash or UPI at desk",
     },
     {
-      label: "No-Show Rate",
+      label: "No-show rate",
       value: `${data.noShowRatePct.toFixed(1)}%`,
-      sub: "24h WhatsApp reminders active",
-      icon: UserX,
-      accent: "text-amber-600 bg-amber-50",
+      sub: "24h reminders active",
     },
     {
-      label: "AI vs Human Ratio",
+      label: "AI vs staff ratio",
       value: `${data.aiHandledPct}% AI`,
-      sub: `${100 - data.aiHandledPct}% reception handled`,
-      icon: Bot,
-      accent: "text-sky-600 bg-sky-50",
+      sub: `${100 - data.aiHandledPct}% handled by staff`,
     },
   ];
 
   return (
     <section
-      aria-label="Clinic Analytics"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label="Clinic analytics"
+      className="grid grid-cols-1 divide-y divide-rule border-y border-rule sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
     >
-      {cards.map((c) => {
-        const Icon = c.icon;
-        return (
-          <div
-            key={c.label}
-            className="motion-card rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-slate-500">{c.label}</p>
-                {loading ? (
-                  <div className="mt-2 h-7 w-24 animate-pulse rounded-md bg-slate-200" />
-                ) : (
-                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-                    {c.value}
-                  </p>
-                )}
-                <p className="mt-1 text-[11px] text-slate-500">{c.sub}</p>
-              </div>
-              <div className={`rounded-xl p-2 ${c.accent}`}>
-                <Icon className="h-4 w-4" />
-              </div>
-            </div>
-          </div>
-        );
-      })}
+      {stats.map((s) => (
+        <div
+          key={s.label}
+          className="flex flex-col gap-1 py-4 sm:pr-6 lg:px-6 lg:first:pl-0 lg:last:pr-0"
+        >
+          <p className="text-sm font-medium text-muted whitespace-nowrap">
+            {s.label}
+          </p>
+          {loading ? (
+            <div className="mt-1 h-8 w-24 animate-pulse rounded-input bg-paper-3 motion-reduce:animate-none" />
+          ) : (
+            <p className="font-display text-3xl font-bold leading-none text-ink tabular-nums">
+              {s.value}
+            </p>
+          )}
+          <p className="text-xs text-muted">{s.sub}</p>
+        </div>
+      ))}
     </section>
   );
 }

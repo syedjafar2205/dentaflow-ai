@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Clock, Plus, MessageCircle } from "lucide-react";
+import { Clock, MessageCircle, Plus } from "lucide-react";
 import { PainAlertBadge } from "@/components/PainAlertBadge";
 import type {
   AppointmentStatus,
@@ -11,43 +11,47 @@ import type {
 
 const STATUS_META: Record<
   AppointmentStatus,
-  { label: string; chipClass: string; next?: { status: AppointmentStatus; cta: string } }
+  {
+    label: string;
+    chipClass: string;
+    next?: { status: AppointmentStatus; cta: string };
+  }
 > = {
   PENDING_PAYMENT: {
     label: "Hold (10m)",
-    chipClass: "bg-amber-50 text-amber-700 border-amber-200",
+    chipClass: "bg-caution-soft text-caution",
     next: { status: "CONFIRMED", cta: "Confirm" },
   },
   CONFIRMED: {
     label: "Confirmed",
-    chipClass: "bg-sky-50 text-sky-700 border-sky-200",
-    next: { status: "IN_CHAIR", cta: "Seat in Chair" },
+    chipClass: "bg-paper-3 text-ink",
+    next: { status: "IN_CHAIR", cta: "Seat in chair" },
   },
   DEPOSIT_PAID: {
-    label: "Deposit Paid",
-    chipClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    next: { status: "IN_CHAIR", cta: "Seat in Chair" },
+    label: "Paid",
+    chipClass: "bg-accent-soft text-accent-deep",
+    next: { status: "IN_CHAIR", cta: "Seat in chair" },
   },
   IN_CHAIR: {
-    label: "In Chair",
-    chipClass: "bg-violet-50 text-violet-700 border-violet-200",
-    next: { status: "COMPLETED", cta: "Complete + Aftercare" },
+    label: "In chair",
+    chipClass: "bg-accent text-accent-ink",
+    next: { status: "COMPLETED", cta: "Complete visit" },
   },
   COMPLETED: {
     label: "Completed",
-    chipClass: "bg-slate-100 text-slate-600 border-slate-200",
+    chipClass: "bg-paper-2 text-muted",
   },
   NO_SHOW: {
-    label: "No-Show",
-    chipClass: "bg-rose-50 text-rose-700 border-rose-200",
+    label: "No-show",
+    chipClass: "bg-paper-2 text-muted",
   },
   CANCELLED: {
     label: "Cancelled",
-    chipClass: "bg-slate-100 text-slate-500 border-slate-200",
+    chipClass: "bg-paper-2 text-muted",
   },
   EXPIRED: {
     label: "Expired",
-    chipClass: "bg-slate-100 text-slate-500 border-slate-200",
+    chipClass: "bg-paper-2 text-muted",
   },
 };
 
@@ -67,141 +71,165 @@ export function DoctorQueueBoard({
   loading,
 }: DoctorQueueBoardProps) {
   return (
-    <section aria-label="Today's Doctor Queue Board" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-label="Today’s doctor queue board" className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Today&apos;s Doctor &amp; Chair Board
+          <h2 className="text-xl font-bold text-ink">
+            Doctor and chair board
           </h2>
-          <p className="text-xs text-slate-500">
-            Real-time IST schedule · Red badges highlight AI-detected pain or swelling
+          <p className="text-sm text-muted">
+            Today’s IST schedule. Red labels mark urgent pain notes.
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenWalkIn}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#146c43] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0f5635] active:scale-[0.99]"
+          className="df-btn df-btn-primary df-btn-app"
         >
-          <Plus className="h-4 w-4" />
-          New Walk-In
+          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>New walk-in</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {doctors.map((doctor) => {
-          const docAppts = appointments
-            .filter((a) => a.doctorId === doctor.id)
-            .sort((a, b) => a.slotStartIso.localeCompare(b.slotStartIso));
+      {doctors.length === 0 ? (
+        <div className="rounded-card bg-paper-2 p-8 text-center">
+          <p className="text-sm font-medium text-ink">No active doctors yet</p>
+          <p className="mt-1 text-sm text-muted">
+            Add doctors to this clinic to display their daily chair queues.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {doctors.map((doctor) => {
+            const docAppts = appointments
+              .filter((a) => a.doctorId === doctor.id)
+              .sort((a, b) => a.slotStartIso.localeCompare(b.slotStartIso));
 
-          return (
-            <div
-              key={doctor.id}
-              className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm"
-            >
-              <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">{doctor.name}</h3>
-                  <p className="text-[11px] text-slate-500">
-                    {doctor.chairLabel} · {doctor.specialization}
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                  {docAppts.length} visits
-                </span>
-              </header>
-
-              <div className="flex-1 space-y-2.5 p-3">
-                {loading ? (
-                  <div className="space-y-2.5">
-                    <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
-                    <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+            return (
+              <div
+                key={doctor.id}
+                className="flex flex-col rounded-card bg-paper-2 p-4"
+              >
+                <header className="mb-3 flex items-baseline justify-between gap-2 border-b border-rule pb-3">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-ink truncate">
+                      {doctor.name}
+                    </h3>
+                    <p className="text-xs text-muted">
+                      {doctor.chairLabel}, {doctor.specialization}
+                    </p>
                   </div>
-                ) : docAppts.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
-                    No appointments scheduled today
-                  </div>
-                ) : (
-                  docAppts.map((appt) => {
-                    const meta = STATUS_META[appt.status];
-                    const isSevere = appt.triageSeverity === "SEVERE";
+                  <span className="df-label-mono shrink-0 text-muted">
+                    {docAppts.length} {docAppts.length === 1 ? "visit" : "visits"}
+                  </span>
+                </header>
 
-                    return (
-                      <article
-                        key={appt.id}
-                        className={`cv-auto motion-card rounded-xl border p-3 ${
-                          isSevere
-                            ? "border-red-300 bg-red-50/30"
-                            : "border-slate-200 bg-white"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                            <Clock className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>{appt.timeLabelIst}</span>
-                            <span className="font-mono text-[10px] font-semibold text-slate-400">
-                              #{appt.bookingCode}
+                <div className="flex-1 space-y-3">
+                  {loading ? (
+                    <div className="space-y-3">
+                      <div className="h-24 animate-pulse rounded-card bg-paper-3 motion-reduce:animate-none" />
+                      <div className="h-24 animate-pulse rounded-card bg-paper-3 motion-reduce:animate-none" />
+                    </div>
+                  ) : docAppts.length === 0 ? (
+                    <div className="border-y border-dashed border-rule px-4 py-8 text-center text-sm text-muted">
+                      No visits scheduled today.
+                    </div>
+                  ) : (
+                    docAppts.map((appt) => {
+                      const meta = STATUS_META[appt.status];
+                      const isSevere = appt.triageSeverity === "SEVERE";
+
+                      return (
+                        <article
+                          key={appt.id}
+                          className={`cv-auto rounded-input bg-surface p-3.5 ${
+                            isSevere ? "ring-2 ring-urgent" : ""
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs text-ink">
+                              <Clock
+                                className="h-3.5 w-3.5 shrink-0 text-accent"
+                                aria-hidden="true"
+                              />
+                              <span className="df-mono font-medium">
+                                {appt.timeLabelIst}
+                              </span>
+                              <span className="df-mono text-muted">
+                                #{appt.bookingCode}
+                              </span>
+                            </div>
+                            <span
+                              className={`rounded-pill px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${meta.chipClass}`}
+                            >
+                              {meta.label}
                             </span>
                           </div>
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.chipClass}`}
-                          >
-                            {meta.label}
-                          </span>
-                        </div>
 
-                        <div className="mt-2">
-                          <p className="text-sm font-semibold text-slate-900">
-                            {appt.patientName}
-                          </p>
-                          <p className="text-xs text-slate-600">
-                            {appt.serviceName} · {appt.durationMins} min · ₹{appt.priceInr}
-                          </p>
-                        </div>
+                          <div className="mt-2.5">
+                            <p className="text-sm font-medium text-ink">
+                              {appt.patientName}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {appt.serviceName}, {appt.durationMins} min,{" "}
+                              <span className="tabular-nums">
+                                ₹{appt.priceInr}
+                              </span>
+                            </p>
+                          </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <PainAlertBadge
-                            severity={appt.triageSeverity}
-                            location={appt.triageLocation}
-                            summary={appt.triageSummary}
-                            rawNote={appt.triageRawNote}
-                          />
-                          {appt.source === "WHATSAPP" && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                              <MessageCircle className="h-2.5 w-2.5" />
-                              WhatsApp
-                            </span>
-                          )}
-                        </div>
-
-                        {meta.next && (
-                          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
-                            <button
-                              type="button"
-                              onClick={() => onStatusChange(appt.id, meta.next!.status)}
-                              className="flex-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
-                            >
-                              {meta.next.cta}
-                            </button>
-                            {appt.status !== "IN_CHAIR" && (
-                              <button
-                                type="button"
-                                onClick={() => onStatusChange(appt.id, "NO_SHOW")}
-                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
-                              >
-                                No-Show
-                              </button>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            <PainAlertBadge
+                              severity={appt.triageSeverity}
+                              location={appt.triageLocation}
+                              summary={appt.triageSummary}
+                              rawNote={appt.triageRawNote}
+                            />
+                            {appt.source === "WHATSAPP" && (
+                              <span className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 text-xs text-ink-2">
+                                <MessageCircle
+                                  className="h-3 w-3 shrink-0 text-accent"
+                                  aria-hidden="true"
+                                />
+                                WhatsApp
+                              </span>
                             )}
                           </div>
-                        )}
-                      </article>
-                    );
-                  })
-                )}
+
+                          {meta.next && (
+                            <div className="mt-3 flex items-center gap-2 border-t border-rule pt-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onStatusChange(appt.id, meta.next!.status)
+                                }
+                                className="df-btn df-btn-primary df-btn-app flex-1"
+                              >
+                                {meta.next.cta}
+                              </button>
+                              {appt.status !== "IN_CHAIR" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onStatusChange(appt.id, "NO_SHOW")
+                                  }
+                                  className="df-btn df-btn-app"
+                                >
+                                  No-show
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

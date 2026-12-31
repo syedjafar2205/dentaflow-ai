@@ -1,80 +1,199 @@
+/* Hallmark · redesign: full · theme: dose · genre: modern-minimal · posture: committed · ground: dose: white · draw: b4da77 · dealt: 2/3, seed dentaflow-whatsapp-booking-pain-eeab·73047eac·2026-12-31·r0 · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, landing keeps marketing + interactive demo pair; anchored Dose translucent plastic bands + DM Mono pharmacy labels across every view */
+/* Hallmark · waive 47b · one matched WhatsApp booking preview inside the hero and demo · WhatsApp booking is the product being shown */
+
+@import "./tokens.css";
+@import "./base.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-inter: var(--font-instrument);
+/* Dose paper fibre grain */
+.df-paper-grain {
+  background-color: var(--color-paper);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
-/* Primary action button matching taste-skill solid surface treatment */
-.ts-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.625rem;
-  background-color: #146c43;
-  color: #ffffff;
-  font-weight: 500;
-  font-size: 0.9375rem;
-  padding: 0.7rem 1.25rem;
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 160ms ease;
-}
-
-.ts-button:hover {
-  background-color: #0f5635;
-}
-
-.ts-button:active {
-  transform: scale(0.98);
-}
-
-.ts-button-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.625rem;
-  border: 1px solid #cfd6cf;
-  background-color: #ffffff;
-  color: #111816;
-  font-weight: 500;
-  font-size: 0.9375rem;
-  padding: 0.7rem 1.25rem;
-  transition: background-color 160ms ease, border-color 160ms ease;
-}
-
-.ts-button-secondary:hover {
-  background-color: #f0f3ef;
-  border-color: #adb8ad;
-}
-
-/* Subtle architectural grid reserved for the clinic board canvas */
-.bg-clinical-grid {
-  background-color: #f5f7f4;
+/* Soft daylight window planes on hero */
+.df-hero-surface {
+  position: relative;
+  overflow-x: clip;
+  background-color: var(--color-paper);
   background-image:
-    linear-gradient(to right, rgba(20, 108, 67, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 108, 67, 0.05) 1px, transparent 1px);
-  background-size: 40px 40px;
+    linear-gradient(112deg, transparent 8%, color-mix(in oklab, var(--light) 65%, transparent) 18%, transparent 32%),
+    linear-gradient(112deg, transparent 44%, color-mix(in oklab, var(--light) 55%, transparent) 54%, transparent 66%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
 }
 
-/* Performance optimization for long chat threads & appointment logs */
+/* Centered container capped at 1440-equivalent measure */
+.df-container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Dose translucent plastic compartment surface */
+.df-plastic {
+  --t: var(--p-thu);
+  position: relative;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(color-mix(in oklab, var(--glint) 34%, transparent), transparent 20%),
+    color-mix(in oklab, var(--t) 60%, var(--color-paper));
+  box-shadow:
+    inset 0 1.5px 0 var(--glint),
+    inset 0 -22px 34px -26px color-mix(in oklab, var(--t) 42%, var(--color-ink)),
+    var(--shadow-card);
+}
+
+.df-plastic-warm {
+  --t: var(--p-wed);
+}
+
+.df-plastic-mint {
+  --t: var(--p-thu);
+}
+
+/* Elevated warm-white paper label surface */
+.df-surface {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Moulded controls (52px marketing, 38px app toolbar) */
+.df-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  padding-inline: var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-rim);
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.df-btn:hover:not(:disabled) {
+  background-color: var(--color-paper-2);
+}
+
+.df-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.df-btn-primary {
+  background: linear-gradient(var(--color-accent), var(--color-accent-deep));
+  color: var(--color-accent-ink);
+  box-shadow: var(--shadow-rim-primary);
+}
+
+.df-btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-deep);
+}
+
+.df-btn-app {
+  min-height: 38px;
+  padding-inline: var(--space-md);
+  font-size: var(--text-sm);
+}
+
+.df-btn-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-input);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+.df-btn-nav:hover {
+  background-color: var(--color-accent-deep);
+}
+
+.df-btn-nav:active {
+  transform: translateY(1px);
+}
+
+/* Constant-border input matching moulded controls */
+.df-input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-muted);
+  border-radius: var(--radius-input);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.df-input::placeholder {
+  color: var(--color-muted);
+}
+
+.df-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.df-input-app {
+  min-height: 40px;
+  font-size: var(--text-sm);
+}
+
+/* Pharmacy-label mono strip */
+.df-label-mono {
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* High-contrast link underline */
+.df-link {
+  color: var(--color-ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.df-link:hover {
+  color: var(--color-accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Performance for long lists */
 .cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: 0 96px;
 }
 
-.motion-card {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes modalEnter {
+/* GPU-accelerated modal & toast entrance (transform + opacity only) */
+@keyframes dfEnter {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -85,36 +204,12 @@ html {
   }
 }
 
-.animate-modal-enter {
-  animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes toastSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-toast-in {
-  animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.df-enter {
+  animation: dfEnter var(--dur-short) var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .ts-button,
-  .ts-button-secondary,
-  .motion-card,
-  .animate-modal-enter,
-  .animate-toast-in {
-    transition: none !important;
-    animation: none !important;
-    transform: none !important;
+  .df-enter {
+    animation: none;
   }
 }
