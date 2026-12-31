@@ -1,0 +1,469 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  SUPER_ADMIN
+  CLINIC_ADMIN
+  RECEPTIONIST
+  DOCTOR
+}
+
+enum AppointmentStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  DEPOSIT_PAID
+  IN_CHAIR
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  UPI_LINK
+  PAY_AT_CLINIC
+  CASH
+  CARD
+}
+
+enum TriageSeverity {
+  NONE
+  MILD
+  SEVERE
+}
+
+enum ConversationState {
+  WELCOME
+  PRICES_TIMINGS
+  SELECT_SERVICE
+  SELECT_DOCTOR
+  SELECT_DATE
+  SELECT_SLOT
+  PAIN_TRIAGE
+  PAYMENT_CHOICE
+  AWAITING_PAYMENT
+  CONFIRMED
+  RESCHEDULE_SELECT_DATE
+  RESCHEDULE_SELECT_SLOT
+  HUMAN_HANDOFF
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageType {
+  TEXT
+  INTERACTIVE_BUTTON
+  INTERACTIVE_LIST
+  TEMPLATE
+  SYSTEM
+}
+
+enum SenderKind {
+  PATIENT
+  AI
+  STAFF
+  SYSTEM
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+}
+
+// ============================================================================
+// 1. CLINICS (Tenant Root)
+// ============================================================================
+
+model Clinic {
+  id                          String             @id @default(cuid())
+  slug                        String             @unique
+  name                        String
+  phone                       String
+  email                       String?
+  address                     String
+  city                        String
+  state                       String
+  googleMapsUrl               String?            @map("google_maps_url")
+  googleReviewUrl             String?            @map("google_review_url")
+  timezone                    String             @default("Asia/Kolkata")
+  workingHoursJson            Json               @map("working_hours_json") // { mon: { open: "09:30", close: "20:00", closed: false }, ... }
+  holidaysJson                Json               @default("[]") @map("holidays_json") // ["2027-01-26", "2027-08-15"]
+  chairCount                  Int                @default(2) @map("chair_count")
+  bookingCounter              Int                @default(1000) @map("booking_counter")
+  subscriptionStatus          SubscriptionStatus @default(TRIAL) @map("subscription_status")
+  waPhoneNumberId             String?            @unique @map("wa_phone_number_id")
+  waBusinessAccountId         String?            @map("wa_business_account_id")
+  waAccessTokenEncrypted      String?            @map("wa_access_token_encrypted")
+  razorpayKeyId               String?            @map("razorpay_key_id")
+  razorpayKeySecretEncrypted  String?            @map("razorpay_key_secret_encrypted")
+  reminderTemplateName        String             @default("appointment_reminder_24h") @map("reminder_template_name")
+  recallTemplateName          String             @default("dental_recall_6m") @map("recall_template_name")
+  isActive                    Boolean            @default(true) @map("is_active")
+  createdAt                   DateTime           @default(now()) @map("created_at")
+  updatedAt                   DateTime           @updatedAt @map("updated_at")
+
+  users           User[]
+  doctors         Doctor[]
+  doctorSchedules DoctorSchedule[]
+  doctorLeaves    DoctorLeave[]
+  services        Service[]
+  patients        Patient[]
+  appointments    Appointment[]
+  payments        Payment[]
+  conversations   Conversation[]
+  messages        Message[]
+  webhookEvents   WebhookEvent[]
+  auditLogs       AuditLog[]
+
+  @@index([isActive])
+  @@map("clinics")
+}
+
+// ============================================================================
+// 2. USERS (RBAC Staff Accounts)
+// ============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  clinicId     String?   @map("clinic_id") // null allowed ONLY for platform SUPER_ADMIN
+  email        String    @unique
+  name         String
+  phone        String?
+  passwordHash String    @map("password_hash")
+  role         Role
+  doctorId     String?   @unique @map("doctor_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  clinic    Clinic?    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  doctor    Doctor?    @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  auditLogs AuditLog[]
+
+  @@index([clinicId, role])
+  @@map("users")
+}
+
+// ============================================================================
+// 3. DOCTORS
+// ============================================================================
+
+model Doctor {
+  id             String   @id @default(cuid())
+  clinicId       String   @map("clinic_id")
+  name           String
+  qualification  String   @default("BDS")
+  specialization String   @default("General Dentistry")
+  chairLabel     String?  @map("chair_label")
+  rating         Float    @default(4.8)
+  serviceIds     String[] @default([]) @map("service_ids") // Services mapped to this doctor
+  slotBufferMins Int      @default(0) @map("slot_buffer_mins")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  clinic       Clinic           @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  user         User?
+  schedules    DoctorSchedule[]
+  leaves       DoctorLeave[]
+  appointments Appointment[]
+
+  @@index([clinicId, isActive])
+  @@map("doctors")
+}
+
+// ============================================================================
+// 4. DOCTOR SCHEDULES (Weekly shifts + lunch breaks in clinic IST)
+// ============================================================================
+
+model DoctorSchedule {
+  id         String  @id @default(cuid())
+  clinicId   String  @map("clinic_id")
+  doctorId   String  @map("doctor_id")
+  dayOfWeek  Int     @map("day_of_week") // 0 = Sun ... 6 = Sat
+  startTime  String  @map("start_time") // "09:30" (24h HH:mm IST)
+  endTime    String  @map("end_time") // "19:30"
+  breakStart String? @map("break_start") // "13:30"
+  breakEnd   String? @map("break_end") // "14:30"
+  isActive   Boolean @default(true) @map("is_active")
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, dayOfWeek])
+  @@index([clinicId, doctorId])
+  @@map("doctor_schedules")
+}
+
+// ============================================================================
+// 5. DOCTOR LEAVES (Blocked dates / half-day time off)
+// ============================================================================
+
+model DoctorLeave {
+  id        String   @id @default(cuid())
+  clinicId  String   @map("clinic_id")
+  doctorId  String   @map("doctor_id")
+  leaveDate DateTime @map("leave_date") @db.Date
+  startTime String?  @map("start_time") // null => full day leave
+  endTime   String?  @map("end_time")
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, doctorId, leaveDate])
+  @@map("doctor_leaves")
+}
+
+// ============================================================================
+// 6. SERVICES (Pricing, Deposit, Duration, Aftercare, Recall Eligibility)
+// ============================================================================
+
+model Service {
+  id                   String   @id @default(cuid())
+  clinicId             String   @map("clinic_id")
+  name                 String
+  description          String?
+  durationMins         Int      @map("duration_mins")
+  priceInr             Int      @map("price_inr") // Stored in whole INR (never trusted from client)
+  depositAmountInr     Int      @default(0) @map("deposit_amount_inr")
+  aftercareText        String?  @map("aftercare_text")
+  isRecallEligible     Boolean  @default(false) @map("is_recall_eligible")
+  recallIntervalDays   Int      @default(180) @map("recall_interval_days")
+  isActive             Boolean  @default(true) @map("is_active")
+  sortOrder            Int      @default(0) @map("sort_order")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  clinic       Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@index([clinicId, isActive, sortOrder])
+  @@map("services")
+}
+
+// ============================================================================
+// 7. PATIENTS
+// ============================================================================
+
+model Patient {
+  id            String    @id @default(cuid())
+  clinicId      String    @map("clinic_id")
+  phone         String // E.164 e.g. "919876543210"
+  name          String
+  email         String?
+  age           Int?
+  gender        String?
+  notes         String?
+  lastVisitAt   DateTime? @map("last_visit_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  clinic        Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  appointments  Appointment[]
+  conversations Conversation[]
+
+  @@unique([clinicId, phone])
+  @@index([clinicId, name])
+  @@map("patients")
+}
+
+// ============================================================================
+// 8. APPOINTMENTS (Double-booking protected via partial unique index in SQL)
+// ============================================================================
+
+model Appointment {
+  id                 String            @id @default(cuid())
+  clinicId           String            @map("clinic_id")
+  bookingCode        String            @map("booking_code") // Human-readable e.g. DN-1042
+  patientId          String            @map("patient_id")
+  doctorId           String            @map("doctor_id")
+  serviceId          String            @map("service_id")
+  slotStart          DateTime          @map("slot_start") // Stored in UTC, rendered in IST
+  slotEnd            DateTime          @map("slot_end")
+  status             AppointmentStatus @default(PENDING_PAYMENT)
+  priceInr           Int               @map("price_inr") // Snapshot at booking time
+  depositAmountInr   Int               @default(0) @map("deposit_amount_inr")
+  holdExpiresAt      DateTime?         @map("hold_expires_at")
+  paymentMethod      PaymentMethod?    @map("payment_method")
+  source             String            @default("WHATSAPP") // WHATSAPP | WALK_IN | DASHBOARD
+  triageHasPain      Boolean           @default(false) @map("triage_has_pain")
+  triageSeverity     TriageSeverity    @default(NONE) @map("triage_severity")
+  triageLocation     String?           @map("triage_location")
+  triageSummary      String?           @map("triage_summary")
+  triageRawNote      String?           @map("triage_raw_note")
+  reminderSentAt     DateTime?         @map("reminder_sent_at")
+  aftercareSentAt    DateTime?         @map("aftercare_sent_at")
+  recallScheduledFor DateTime?         @map("recall_scheduled_for")
+  cancelReason       String?           @map("cancel_reason")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  clinic   Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor   Doctor    @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  service  Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  // NOTE: Partial unique index enforcing NO double-booking is created in raw SQL migration:
+  // CREATE UNIQUE INDEX "appointments_active_doctor_slot_uidx"
+  //   ON "appointments" ("doctor_id", "slot_start")
+  //   WHERE "status" IN ('PENDING_PAYMENT', 'CONFIRMED', 'DEPOSIT_PAID', 'IN_CHAIR');
+  @@unique([clinicId, bookingCode])
+  @@index([clinicId, slotStart])
+  @@index([clinicId, doctorId, slotStart])
+  @@index([clinicId, status, holdExpiresAt])
+  @@index([clinicId, patientId])
+  @@map("appointments")
+}
+
+// ============================================================================
+// 9. PAYMENTS
+// ============================================================================
+
+model Payment {
+  id                    String        @id @default(cuid())
+  clinicId              String        @map("clinic_id")
+  appointmentId         String        @map("appointment_id")
+  amountInr             Int           @map("amount_inr")
+  currency              String        @default("INR")
+  method                PaymentMethod @default(UPI_LINK)
+  status                PaymentStatus @default(CREATED)
+  razorpayPaymentLinkId String?       @unique @map("razorpay_payment_link_id")
+  razorpayPaymentId     String?       @unique @map("razorpay_payment_id")
+  paymentLinkUrl        String?       @map("payment_link_url")
+  paidAt                DateTime?     @map("paid_at")
+  expiresAt             DateTime?     @map("expires_at")
+  rawPayload            Json?         @map("raw_payload")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  clinic      Clinic      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, appointmentId])
+  @@index([clinicId, status])
+  @@map("payments")
+}
+
+// ============================================================================
+// 10. CONVERSATIONS (WhatsApp State Machine Persistence)
+// ============================================================================
+
+model Conversation {
+  id              String            @id @default(cuid())
+  clinicId        String            @map("clinic_id")
+  patientId       String            @map("patient_id")
+  waPhone         String            @map("wa_phone")
+  state           ConversationState @default(WELCOME)
+  contextJson     Json              @default("{}") @map("context_json")
+  aiPaused        Boolean           @default(false) @map("ai_paused")
+  pausedReason    String?           @map("paused_reason")
+  pausedByUserId  String?           @map("paused_by_user_id")
+  aiHandled       Boolean           @default(true) @map("ai_handled")
+  unreadCount     Int               @default(0) @map("unread_count")
+  lastMessageAt   DateTime          @default(now()) @map("last_message_at")
+  lastMessageText String?           @map("last_message_text")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  clinic   Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([clinicId, waPhone])
+  @@index([clinicId, aiPaused, lastMessageAt])
+  @@map("conversations")
+}
+
+// ============================================================================
+// 11. MESSAGES
+// ============================================================================
+
+model Message {
+  id             String           @id @default(cuid())
+  clinicId       String           @map("clinic_id")
+  conversationId String           @map("conversation_id")
+  waMessageId    String?          @unique @map("wa_message_id")
+  direction      MessageDirection
+  senderKind     SenderKind       @map("sender_kind")
+  messageType    MessageType      @default(TEXT) @map("message_type")
+  body           String
+  metadataJson   Json?            @map("metadata_json")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, conversationId, createdAt])
+  @@map("messages")
+}
+
+// ============================================================================
+// 12. WEBHOOK EVENTS (Idempotency Deduplication Store)
+// ============================================================================
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  clinicId    String?  @map("clinic_id")
+  provider    String // "META_WHATSAPP" | "RAZORPAY"
+  eventId     String   @map("event_id")
+  eventType   String   @map("event_type")
+  payloadJson Json     @map("payload_json")
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  clinic Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventId])
+  @@index([clinicId, provider, processedAt])
+  @@map("webhook_events")
+}
+
+// ============================================================================
+// 13. AUDIT LOGS
+// ============================================================================
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  clinicId      String?  @map("clinic_id")
+  actorUserId   String?  @map("actor_user_id")
+  actorRole     Role?    @map("actor_role")
+  action        String // e.g. "APPOINTMENT_STATUS_CHANGED", "AI_PAUSED", "SETTINGS_UPDATED"
+  entityType    String   @map("entity_type")
+  entityId      String   @map("entity_id")
+  metadataJson  Json?    @map("metadata_json")
+  correlationId String?  @map("correlation_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  clinic Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

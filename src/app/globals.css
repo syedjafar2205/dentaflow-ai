@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: var(--font-instrument);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Primary action button matching taste-skill solid surface treatment */
+.ts-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  background-color: #146c43;
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.7rem 1.25rem;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease;
+}
+
+.ts-button:hover {
+  background-color: #0f5635;
+}
+
+.ts-button:active {
+  transform: scale(0.98);
+}
+
+.ts-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  border: 1px solid #cfd6cf;
+  background-color: #ffffff;
+  color: #111816;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.7rem 1.25rem;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.ts-button-secondary:hover {
+  background-color: #f0f3ef;
+  border-color: #adb8ad;
+}
+
+/* Subtle architectural grid reserved for the clinic board canvas */
+.bg-clinical-grid {
+  background-color: #f5f7f4;
+  background-image:
+    linear-gradient(to right, rgba(20, 108, 67, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 108, 67, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Performance optimization for long chat threads & appointment logs */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 96px;
+}
+
+.motion-card {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-enter {
+  animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ts-button,
+  .ts-button-secondary,
+  .motion-card,
+  .animate-modal-enter,
+  .animate-toast-in {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
