@@ -24,7 +24,7 @@ const UpdateSettingsSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
-    requireRole(session, ["SUPER_ADMIN", "CLINIC_ADMIN"]);
+    requireRole(session, ["SUPER_ADMIN", "CLINIC_ADMIN", "DOCTOR"]);
     const clinicId = resolveTenantClinicId(session, req.nextUrl.searchParams.get("clinicId"));
 
     const clinic = await prisma.clinic.findUnique({
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
-    requireRole(session, ["SUPER_ADMIN", "CLINIC_ADMIN"]);
+    requireRole(session, ["SUPER_ADMIN", "CLINIC_ADMIN", "DOCTOR"]);
     const clinicId = resolveTenantClinicId(session, req.nextUrl.searchParams.get("clinicId"));
     const parsed = UpdateSettingsSchema.safeParse(await req.json());
     if (!parsed.success) {

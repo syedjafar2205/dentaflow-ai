@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AnalyticsStrip } from "@/components/AnalyticsStrip";
+import { ClinicSetupManager } from "@/components/ClinicSetupManager";
 import { DoctorQueueBoard } from "@/components/DoctorQueueBoard";
 import { LiveInbox } from "@/components/LiveInbox";
 import {
@@ -697,6 +698,39 @@ export default function DashboardPage() {
     return { ok: true };
   };
 
+  const canManageSetup =
+    !liveMode ||
+    authRole === "DOCTOR" ||
+    authRole === "CLINIC_ADMIN" ||
+    authRole === "SUPER_ADMIN";
+
+  const refreshCatalog = async (clinicIdOverride?: string | null) => {
+    const cid = clinicIdOverride !== undefined ? clinicIdOverride : activeClinicId;
+    const qs = cid ? `?clinicId=${encodeURIComponent(cid)}` : "";
+    const catalogRes = await fetch(`/api/clinics/catalog${qs}`);
+    if (catalogRes.ok) {
+      const { doctors: docRows = [], services: svcRows = [] } =
+        (await catalogRes.json()) as {
+          doctors?: Array<{
+            id: string;
+            name: string;
+            chairLabel: string | null;
+            specialization: string;
+          }>;
+          services?: Array<{ id: string; name: string }>;
+        };
+      setDoctors(
+        docRows.map((d) => ({
+          id: d.id,
+          name: d.name,
+          chairLabel: d.chairLabel ?? "Chair",
+          specialization: d.specialization,
+        }))
+      );
+      setServices(svcRows.map((s) => ({ id: s.id, name: s.name })));
+    }
+  };
+
   const totalDeposits = appointments
     .filter((a) => a.status === "DEPOSIT_PAID")
     .reduce((sum, a) => sum + a.depositAmountInr, 0);
@@ -782,18 +816,20 @@ export default function DashboardPage() {
               />
               <span>WhatsApp inbox</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("settings")}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
-                tab === "settings"
-                  ? "bg-accent text-accent-ink"
-                  : "text-ink-2 hover:bg-paper-3 hover:text-ink"
-              }`}
-            >
-              <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Settings</span>
-            </button>
+            {canManageSetup && (
+              <button
+                type="button"
+                onClick={() => setTab("settings")}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                  tab === "settings"
+                    ? "bg-accent text-accent-ink"
+                    : "text-ink-2 hover:bg-paper-3 hover:text-ink"
+                }`}
+              >
+                <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Settings</span>
+              </button>
+            )}
             {liveMode && authRole === "SUPER_ADMIN" && (
               <Link
                 href="/admin"
@@ -882,8 +918,19 @@ export default function DashboardPage() {
           />
         )}
 
-        {tab === "settings" && (
-          <section className="space-y-6 rounded-card bg-surface p-6 shadow-card">
+        {tab === "settings" && canManageSetup && (
+          <div className="space-y-6">
+            <ClinicSetupManager
+              liveMode={liveMode}
+              clinicIdQuery={
+                activeClinicId
+                  ? `?clinicId=${encodeURIComponent(activeClinicId)}`
+                  : ""
+              }
+              onCatalogChanged={() => refreshCatalog()}
+            />
+
+            <section className="space-y-6 rounded-card bg-surface p-6 shadow-card">
             <div>
               <h2 className="text-xl font-bold text-ink">
                 Clinic settings and keys
@@ -950,7 +997,8 @@ export default function DashboardPage() {
                 {savedNotice ?? " "}
               </p>
             </div>
-          </section>
+            </section>
+          </div>
         )}
       </div>
 

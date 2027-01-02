@@ -892,4 +892,34 @@ describe("11. SUPER_ADMIN Role Guard & Multi-Hospital Access", () => {
     expect(() => resolveTenantClinicId(clinicAdmin, "clinic-b")).toThrow(AuthError);
     expect(resolveTenantClinicId(clinicAdmin, "clinic-a")).toBe("clinic-a");
   });
+
+  it("allows DOCTOR and CLINIC_ADMIN to manage doctors/services while blocking RECEPTIONIST", () => {
+    const allowed: Array<"SUPER_ADMIN" | "CLINIC_ADMIN" | "DOCTOR"> = [
+      "SUPER_ADMIN",
+      "CLINIC_ADMIN",
+      "DOCTOR",
+    ];
+    const doctor: SessionPayload = {
+      userId: "u-doc",
+      clinicId: "clinic-a",
+      role: "DOCTOR",
+      name: "Dr. Sara",
+    };
+    const clinicAdmin: SessionPayload = {
+      userId: "u-admin",
+      clinicId: "clinic-a",
+      role: "CLINIC_ADMIN",
+      name: "Clinic Admin",
+    };
+    const receptionist: SessionPayload = {
+      userId: "u-rec",
+      clinicId: "clinic-a",
+      role: "RECEPTIONIST",
+      name: "Front Desk",
+    };
+
+    expect(() => requireRole(doctor, allowed)).not.toThrow();
+    expect(() => requireRole(clinicAdmin, allowed)).not.toThrow();
+    expect(() => requireRole(receptionist, allowed)).toThrow(AuthError);
+  });
 });
