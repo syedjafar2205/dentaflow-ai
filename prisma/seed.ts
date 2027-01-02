@@ -31,14 +31,24 @@ async function main() {
     ...(waPhoneNumberId ? { waPhoneNumberId } : {}),
   };
 
-  const clinic = await prisma.clinic.upsert({
-    where: { slug: "bright-smile-dental" },
-    update: hospitalDetails,
-    create: {
-      slug: "bright-smile-dental",
-      ...hospitalDetails,
-    },
-  });
+  const existingNew = await prisma.clinic.findUnique({ where: { slug: "smile-nandyal" } });
+  const existingLegacy = !existingNew
+    ? await prisma.clinic.findUnique({ where: { slug: "bright-smile-dental" } })
+    : null;
+
+  const clinic = existingLegacy
+    ? await prisma.clinic.update({
+        where: { id: existingLegacy.id },
+        data: { slug: "smile-nandyal", ...hospitalDetails },
+      })
+    : await prisma.clinic.upsert({
+        where: { slug: "smile-nandyal" },
+        update: hospitalDetails,
+        create: {
+          slug: "smile-nandyal",
+          ...hospitalDetails,
+        },
+      });
 
   const servicesData = [
     {
@@ -197,27 +207,75 @@ async function main() {
     });
   }
 
-  const adminEmail = "admin@brightsmiledental.in";
-  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+  const adminEmail = "admin@smilesuperspecialitynandyal.in";
+  const envAdminPass =
+    process.env.SEED_ADMIN_PASSWORD && process.env.SEED_ADMIN_PASSWORD.length >= 8
+      ? process.env.SEED_ADMIN_PASSWORD
+      : undefined;
+  const existingAdmin =
+    (await prisma.user.findUnique({ where: { email: adminEmail } })) ??
+    (await prisma.user.findUnique({ where: { email: "admin@brightsmiledental.in" } }));
+
   if (!existingAdmin) {
-    const generatedPassword =
-      process.env.SEED_ADMIN_PASSWORD ?? randomBytes(12).toString("base64url");
+    const generatedPassword = envAdminPass ?? randomBytes(12).toString("base64url");
     await prisma.user.create({
       data: {
         clinicId: clinic.id,
         email: adminEmail,
-        name: "Clinic Admin",
+        name: "Hospital Admin",
         role: "CLINIC_ADMIN",
         passwordHash: hashPassword(generatedPassword),
       },
     });
-    if (!process.env.RENDER && !process.env.SEED_ADMIN_PASSWORD) {
+    if (!process.env.RENDER && !envAdminPass) {
       console.log(`Created admin login: ${adminEmail}`);
       console.log(`One-time generated password: ${generatedPassword}`);
     }
+  } else {
+    await prisma.user.update({
+      where: { id: existingAdmin.id },
+      data: {
+        clinicId: clinic.id,
+        email: adminEmail,
+        ...(envAdminPass ? { passwordHash: hashPassword(envAdminPass) } : {}),
+      },
+    });
   }
 
-  console.log(`Seeded DentaFlow AI clinic: ${clinic.name} (${clinic.id})`);
+  const superAdminEmail = (process.env.SUPER_ADMIN_EMAIL?.trim() || "ceo@dentaflow.ai").toLowerCase();
+  const envSuperPass =
+    process.env.SUPER_ADMIN_PASSWORD && process.env.SUPER_ADMIN_PASSWORD.length >= 8
+      ? process.env.SUPER_ADMIN_PASSWORD
+      : undefined;
+  const existingSuper = await prisma.user.findUnique({ where: { email: superAdminEmail } });
+
+  if (!existingSuper) {
+    const generatedPassword = envSuperPass ?? randomBytes(12).toString("base64url");
+    await prisma.user.create({
+      data: {
+        clinicId: null,
+        email: superAdminEmail,
+        name: "DentaFlow CEO",
+        role: "SUPER_ADMIN",
+        passwordHash: hashPassword(generatedPassword),
+      },
+    });
+    if (!process.env.RENDER && !envSuperPass) {
+      console.log(`Created SUPER_ADMIN login: ${superAdminEmail}`);
+      console.log(`One-time generated password: ${generatedPassword}`);
+    }
+  } else if (envSuperPass) {
+    await prisma.user.update({
+      where: { id: existingSuper.id },
+      data: {
+        role: "SUPER_ADMIN",
+        clinicId: null,
+        passwordHash: hashPassword(envSuperPass),
+      },
+    });
+  }
+
+  console.log(`Seeded DentaFlow AI clinic: ${clinic.name} (/c/${clinic.slug})`);
 }
 
 main()

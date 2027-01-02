@@ -58,8 +58,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid request", issues: parsed.error.issues }, { status: 400 });
     }
 
-    // Never trust client-supplied clinicId or price
-    const clinicId = resolveTenantClinicId(session);
+    // Never trust client-supplied clinicId or price for non-SUPER_ADMIN users
+    const clinicId = resolveTenantClinicId(session, req.nextUrl.searchParams.get("clinicId"));
     const d = parsed.data;
 
     const patient = await prisma.patient.upsert({

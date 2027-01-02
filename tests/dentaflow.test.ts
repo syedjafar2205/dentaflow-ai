@@ -4,6 +4,7 @@ import { fromZonedTime } from "date-fns-tz";
 import {
   assertTenantOwnership,
   AuthError,
+  requireRole,
   resolveTenantClinicId,
   type SessionPayload,
 } from "@/lib/auth";
@@ -863,5 +864,32 @@ describe("10. 2-Question Express WhatsApp Booking", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// ============================================================================
+// 11. SUPER_ADMIN Role Guard & Tenant Switching
+// ============================================================================
+describe("11. SUPER_ADMIN Role Guard & Multi-Hospital Access", () => {
+  it("allows SUPER_ADMIN to target any clinic while blocking clinic staff from /admin routes", () => {
+    const superSession: SessionPayload = {
+      userId: "u-ceo",
+      clinicId: null,
+      role: "SUPER_ADMIN",
+      name: "DentaFlow CEO",
+    };
+    const clinicAdmin: SessionPayload = {
+      userId: "u-admin",
+      clinicId: "clinic-a",
+      role: "CLINIC_ADMIN",
+      name: "Clinic Admin",
+    };
+
+    expect(() => requireRole(superSession, ["SUPER_ADMIN"])).not.toThrow();
+    expect(resolveTenantClinicId(superSession, "clinic-b")).toBe("clinic-b");
+
+    expect(() => requireRole(clinicAdmin, ["SUPER_ADMIN"])).toThrow(AuthError);
+    expect(() => resolveTenantClinicId(clinicAdmin, "clinic-b")).toThrow(AuthError);
+    expect(resolveTenantClinicId(clinicAdmin, "clinic-a")).toBe("clinic-a");
   });
 });

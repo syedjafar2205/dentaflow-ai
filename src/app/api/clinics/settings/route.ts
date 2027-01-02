@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
     requireRole(session, ["SUPER_ADMIN", "CLINIC_ADMIN"]);
-    const clinicId = resolveTenantClinicId(session);
+    const clinicId = resolveTenantClinicId(session, req.nextUrl.searchParams.get("clinicId"));
     const parsed = UpdateSettingsSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid settings", issues: parsed.error.issues }, { status: 400 });

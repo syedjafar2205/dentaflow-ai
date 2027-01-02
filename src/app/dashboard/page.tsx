@@ -196,8 +196,10 @@ export default function DashboardPage() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [liveMode, setLiveMode] = useState(false);
-  const [clinicName, setClinicName] = useState("Bright Smile Dental Hospital");
-  const [googleReviewUrl, setGoogleReviewUrl] = useState("https://g.page/r/bright-smile-dental/review");
+  const [authRole, setAuthRole] = useState<string | null>(null);
+  const [activeClinicId, setActiveClinicId] = useState<string | null>(null);
+  const [clinicName, setClinicName] = useState("Smile Superspeciality Dental Hospital");
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("https://share.google/cOqij4hgemk16Z9v9");
   const [waPhoneNumberId, setWaPhoneNumberId] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [toast, setToast] = useState<string | null>(
@@ -206,19 +208,30 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let source: EventSource | null = null;
+    const requestedClinicId = new URLSearchParams(window.location.search).get("clinicId");
     fetch("/api/auth/me")
       .then((res) => (res.ok ? res.json() : null))
-      .then(async (data: { authenticated?: boolean } | null) => {
+      .then(async (data: { authenticated?: boolean; user?: { role?: string; clinicId?: string | null } } | null) => {
         if (!data?.authenticated) return;
+        const role = data.user?.role ?? null;
+        if (role === "SUPER_ADMIN" && !requestedClinicId) {
+          router.replace("/admin");
+          return;
+        }
+        setAuthRole(role);
+        const scopedClinicId = role === "SUPER_ADMIN" ? requestedClinicId : null;
+        setActiveClinicId(scopedClinicId);
+        const qs = scopedClinicId ? `?clinicId=${encodeURIComponent(scopedClinicId)}` : "";
+
         setLiveMode(true);
         setToast(null);
 
         try {
           const [catalogRes, apptRes, convRes, settingsRes] = await Promise.all([
-            fetch("/api/clinics/catalog"),
-            fetch("/api/appointments"),
-            fetch("/api/conversations"),
-            fetch("/api/clinics/settings"),
+            fetch(`/api/clinics/catalog${qs}`),
+            fetch(`/api/appointments${qs}`),
+            fetch(`/api/conversations${qs}`),
+            fetch(`/api/clinics/settings${qs}`),
           ]);
 
           if (catalogRes.ok) {
@@ -359,7 +372,7 @@ export default function DashboardPage() {
           setErrorBanner("Could not load clinic records. Refresh the page to retry.");
         }
 
-        source = new EventSource("/api/events");
+        source = new EventSource(`/api/events${qs}`);
         source.addEventListener("appointment.created", (ev) => {
           try {
             const parsed = JSON.parse((ev as MessageEvent).data) as {
@@ -382,7 +395,7 @@ export default function DashboardPage() {
     return () => {
       source?.close();
     };
-  }, []);
+  }, [router]);
 
   const handleStatusChange = async (
     appointmentId: string,
@@ -531,7 +544,8 @@ export default function DashboardPage() {
     }
     setSavingSettings(true);
     try {
-      const res = await fetch("/api/clinics/settings", {
+      const qs = activeClinicId ? `?clinicId=${encodeURIComponent(activeClinicId)}` : "";
+      const res = await fetch(`/api/clinics/settings${qs}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -576,7 +590,8 @@ export default function DashboardPage() {
     setErrorBanner(null);
     if (liveMode) {
       try {
-        const res = await fetch("/api/appointments", {
+        const qs = activeClinicId ? `?clinicId=${encodeURIComponent(activeClinicId)}` : "";
+        const res = await fetch(`/api/appointments${qs}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -720,7 +735,7 @@ export default function DashboardPage() {
             </Link>
             <div>
               <h1 className="!max-w-none text-xl font-bold text-ink">
-                Bright Smile Dental: Clinic board
+                {clinicName}: Clinic board
               </h1>
               <p className="flex items-center gap-1.5 text-xs text-muted">
                 <ShieldCheck
@@ -779,6 +794,14 @@ export default function DashboardPage() {
               <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Settings</span>
             </button>
+            {liveMode && authRole === "SUPER_ADMIN" && (
+              <Link
+                href="/admin"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-input px-3 text-xs font-medium text-accent-deep whitespace-nowrap transition-colors duration-150 hover:bg-paper-3"
+              >
+                <span>CEO Admin</span>
+              </Link>
+            )}
             {liveMode && (
               <button
                 type="button"
