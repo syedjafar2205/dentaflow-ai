@@ -55,9 +55,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
   }
 
-  if (targetClinic && user.role !== "SUPER_ADMIN" && user.clinicId !== targetClinic.id) {
+  if (targetClinic && (user.role === "SUPER_ADMIN" || user.clinicId !== targetClinic.id)) {
     return NextResponse.json(
-      { error: "This account does not belong to this hospital." },
+      { error: "Only staff accounts registered for this hospital can sign in here." },
       { status: 403 }
     );
   }
@@ -75,12 +75,7 @@ export async function POST(req: NextRequest) {
     doctorId: user.doctorId,
   });
 
-  const redirectTo =
-    user.role === "SUPER_ADMIN" && !targetClinic
-      ? "/admin"
-      : targetClinic && user.role === "SUPER_ADMIN"
-      ? `/dashboard?clinicId=${targetClinic.id}`
-      : "/dashboard";
+  const redirectTo = user.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
 
   const res = NextResponse.json({
     ok: true,
